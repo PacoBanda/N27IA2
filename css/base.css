@@ -1,11 +1,8 @@
 :root {
     --primary-color: #1E88E5;
-    --primary-hover: #1565C0;
-    --primary-contrast: #FFFFFF;
     --bg-color: #F8F9FA;
-    --text-main: #111827;
+    --text-main: #202124;
     --text-sec: #5F6368;
-    --ui-spacing: 0.6rem;
     --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
 }
 
@@ -13,20 +10,6 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-}
-
-body {
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background-color: var(--bg-color);
-    color: var(--text-main);
-    min-height: 100vh;
-}
-
-#app-container {
-    width: 100%;
-    max-width: 480px;
-    margin: 0 auto;
-    padding: 16px;
 }
 
 .hidden {

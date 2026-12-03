@@ -6,9 +6,18 @@ import {
     syncVisualConfigForUser,
     initVisualConfigUI
 } from "./features/configuracion-visual/visualConfigUI.js";
+import { initCategoriesUI } from "./features/categorias/categoriesUI.js";
 
 let isSubmittingAuth = false;
 let isHandlingAuthState = false;
+let stopCategoriesListener = null;
+
+function cleanupCategoriesListener() {
+    if (typeof stopCategoriesListener === "function") {
+        stopCategoriesListener();
+        stopCategoriesListener = null;
+    }
+}
 
 function isLoginPage() {
     const path = window.location.pathname;
@@ -47,7 +56,8 @@ async function bootstrap() {
             redirectTo("main.html");
         },
         onLogoutSuccess: () => {
-            setState({ usuarioActual: null, visualConfig: {} });
+            cleanupCategoriesListener();
+            setState({ usuarioActual: null, visualConfig: {}, categoriesConfig: null });
             redirectTo("index.html");
         }
     });
@@ -58,7 +68,8 @@ async function bootstrap() {
 
         try {
             if (!user) {
-                setState({ usuarioActual: null });
+                cleanupCategoriesListener();
+                setState({ usuarioActual: null, categoriesConfig: null });
                 await syncVisualConfigForUser(null);
                 if (!isLoginPage()) {
                     redirectTo("index.html");
@@ -68,7 +79,8 @@ async function bootstrap() {
 
             const verified = await reloadAndCheckVerified(user);
             if (!verified) {
-                setState({ usuarioActual: null });
+                cleanupCategoriesListener();
+                setState({ usuarioActual: null, categoriesConfig: null });
                 const resendBtn = document.getElementById("resend-email-btn");
                 if (resendBtn) {
                     resendBtn.classList.remove("hidden");
@@ -90,6 +102,11 @@ async function bootstrap() {
 
             if (isLoginPage()) {
                 redirectTo("main.html");
+                return;
+            }
+
+            if (!stopCategoriesListener) {
+                stopCategoriesListener = initCategoriesUI(user.uid);
             }
         } finally {
             isHandlingAuthState = false;
