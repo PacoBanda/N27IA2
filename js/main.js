@@ -7,15 +7,21 @@ import {
     initVisualConfigUI
 } from "./features/configuracion-visual/visualConfigUI.js";
 import { initCategoriesUI } from "./features/categorias/categoriesUI.js";
+import { initCalendarUI } from "./features/calendario/calendarUI.js";
 
 let isSubmittingAuth = false;
 let isHandlingAuthState = false;
 let stopCategoriesListener = null;
+let stopCalendarListener = null;
 
-function cleanupCategoriesListener() {
+function cleanupFeatureListeners() {
     if (typeof stopCategoriesListener === "function") {
         stopCategoriesListener();
         stopCategoriesListener = null;
+    }
+    if (typeof stopCalendarListener === "function") {
+        stopCalendarListener();
+        stopCalendarListener = null;
     }
 }
 
@@ -56,7 +62,7 @@ async function bootstrap() {
             redirectTo("main.html");
         },
         onLogoutSuccess: () => {
-            cleanupCategoriesListener();
+            cleanupFeatureListeners();
             setState({ usuarioActual: null, visualConfig: {}, categoriesConfig: null });
             redirectTo("index.html");
         }
@@ -68,7 +74,7 @@ async function bootstrap() {
 
         try {
             if (!user) {
-                cleanupCategoriesListener();
+                cleanupFeatureListeners();
                 setState({ usuarioActual: null, categoriesConfig: null });
                 await syncVisualConfigForUser(null);
                 if (!isLoginPage()) {
@@ -79,7 +85,7 @@ async function bootstrap() {
 
             const verified = await reloadAndCheckVerified(user);
             if (!verified) {
-                cleanupCategoriesListener();
+                cleanupFeatureListeners();
                 setState({ usuarioActual: null, categoriesConfig: null });
                 const resendBtn = document.getElementById("resend-email-btn");
                 if (resendBtn) {
@@ -107,6 +113,10 @@ async function bootstrap() {
 
             if (!stopCategoriesListener) {
                 stopCategoriesListener = initCategoriesUI(user.uid);
+            }
+
+            if (!stopCalendarListener) {
+                stopCalendarListener = initCalendarUI(user.uid);
             }
         } finally {
             isHandlingAuthState = false;
