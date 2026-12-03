@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mi Agenda de Trabajo</title>
+    <link rel="stylesheet" href="./CSS/features/login.css" />
+    <link rel="stylesheet" href="./CSS/modal.css" />
+  </head>
+  <body>
+    <div id="app-container">
+      <div id="auth-screen" class="card">
+        <h1 id="auth-title">Bienvenido</h1>
+        
+        <form id="auth-form">
+          <input 
+            type="text" 
+            id="nombre" 
+            placeholder="Nombre completo" 
+            class="hidden" 
+          />
+
+          <input 
+            type="email" 
+            id="email" 
+            placeholder="Correo" 
+            required 
+          />
+          
+          <input 
+            type="password" 
+            id="password" 
+            placeholder="Contraseña" 
+            required 
+          />
+          
+          <button type="submit" id="main-btn">Entrar</button>
+        </form>
+        
+        <!-- Botón para alternar entre Login y Registro -->
+        <button 
+          id="toggle-auth-btn" 
+          style="background: none; border: none; margin-top: 15px; color: var(--primary-color); cursor: pointer; text-decoration: underline;"
+        >
+          ¿No tienes cuenta? Regístrate aquí
+        </button>
+
+        <!-- Botón para reenviar verificación si falla el inicio de sesión por no estar verificado -->
+        <button 
+          id="resend-email-btn" 
+          class="hidden"
+          style="background: none; border: none; margin-top: 10px; color: var(--text-sec); cursor: pointer; text-decoration: underline; font-size: 14px;"
+        >
+          No recibiste el correo? Reenviar verificacion
+        </button>
+      </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mi Agenda de Trabajo</title>
+    <link rel="stylesheet" href="./css/main.css" />
+  </head>
+  <body>
+    <div id="app-container">
+      <div class="menu-grid">
+        <button class="nav-btn btn-calendario" onclick="window.location.href='calendario.html'">
+          <img src="assets/calendario.svg" class="nav-icon" /> CALENDARIO
+        </button>
+
+        <button class="nav-btn btn-precios" onclick="window.location.href='precios.html'">
+          <img src="assets/precios.svg" class="nav-icon" /> PRECIOS
+        </button>
+
+        <button class="nav-btn btn-nomina" onclick="window.location.href='nomina.html'">
+          <img src="assets/nomina.svg" class="nav-icon" /> NÓMINA
+        </button>
+
+        <button class="nav-btn btn-categorias" onclick="window.location.href='categorias.html'">
+          <img src="assets/categorias.svg" class="nav-icon" /> CATEGORIAS
+        </button>
+
+        <button class="nav-btn btn-conceptos" onclick="window.location.href='conceptos.html'">
+          <img src="assets/conceptos.svg" class="nav-icon" /> CONCEPTOS
+        </button>
+
+        <button class="nav-btn btn-instrucciones" onclick="window.location.href='instrucciones.html'">
+          <img src="assets/instrucciones.svg" class="nav-icon" /> INSTRUCCIONES
+        </button>
+      </div>
+
+      <button id="logout-btn" class="btn-logout">Cerrar Sesión</button>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
