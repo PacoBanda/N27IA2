@@ -10,6 +10,7 @@ import { initCategoriesUI } from "./features/categorias/categoriesUI.js";
 import { initCalendarUI } from "./features/calendario/calendarUI.js";
 import { initConceptsUI } from "./features/conceptos/conceptsUI.js";
 import { initPricesUI } from "./features/precios/pricesUI.js";
+import { initPayrollUI } from "./features/nomina/payrollUI.js";
 
 let isSubmittingAuth = false;
 let isHandlingAuthState = false;
@@ -17,6 +18,7 @@ let stopCategoriesListener = null;
 let stopCalendarListener = null;
 let stopConceptsListener = null;
 let stopPricesListener = null;
+let stopPayrollListener = null;
 
 function cleanupFeatureListeners() {
     if (typeof stopCategoriesListener === "function") {
@@ -34,6 +36,10 @@ function cleanupFeatureListeners() {
     if (typeof stopPricesListener === "function") {
         stopPricesListener();
         stopPricesListener = null;
+    }
+    if (typeof stopPayrollListener === "function") {
+        stopPayrollListener();
+        stopPayrollListener = null;
     }
 }
 
@@ -137,6 +143,10 @@ async function bootstrap() {
 
             if (!stopPricesListener) {
                 stopPricesListener = initPricesUI(user.uid);
+            }
+
+            if (!stopPayrollListener) {
+                stopPayrollListener = initPayrollUI(user.uid);
             }
         } finally {
             isHandlingAuthState = false;
