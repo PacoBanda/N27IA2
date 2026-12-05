@@ -8,11 +8,15 @@ import {
 } from "./features/configuracion-visual/visualConfigUI.js";
 import { initCategoriesUI } from "./features/categorias/categoriesUI.js";
 import { initCalendarUI } from "./features/calendario/calendarUI.js";
+import { initConceptsUI } from "./features/conceptos/conceptsUI.js";
+import { initPricesUI } from "./features/precios/pricesUI.js";
 
 let isSubmittingAuth = false;
 let isHandlingAuthState = false;
 let stopCategoriesListener = null;
 let stopCalendarListener = null;
+let stopConceptsListener = null;
+let stopPricesListener = null;
 
 function cleanupFeatureListeners() {
     if (typeof stopCategoriesListener === "function") {
@@ -22,6 +26,14 @@ function cleanupFeatureListeners() {
     if (typeof stopCalendarListener === "function") {
         stopCalendarListener();
         stopCalendarListener = null;
+    }
+    if (typeof stopConceptsListener === "function") {
+        stopConceptsListener();
+        stopConceptsListener = null;
+    }
+    if (typeof stopPricesListener === "function") {
+        stopPricesListener();
+        stopPricesListener = null;
     }
 }
 
@@ -117,6 +129,14 @@ async function bootstrap() {
 
             if (!stopCalendarListener) {
                 stopCalendarListener = initCalendarUI(user.uid);
+            }
+
+            if (!stopConceptsListener) {
+                stopConceptsListener = initConceptsUI(user.uid);
+            }
+
+            if (!stopPricesListener) {
+                stopPricesListener = initPricesUI(user.uid);
             }
         } finally {
             isHandlingAuthState = false;
