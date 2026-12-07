@@ -6,7 +6,8 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  onSnapshot
+  onSnapshot,
+  runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
 
 function getColRef(uid, colName) {
@@ -53,18 +54,45 @@ export function subscribeVariablePrices(uid, onNext, onError) {
 }
 
 export async function createFixedPriceColumn(uid, dateStr) {
-  await setDoc(getDocRef(uid, "PreciosFijos", dateStr), {
-    fechaVigor: dateStr,
-    valores: {}
+  const docRef = getDocRef(uid, "PreciosFijos", dateStr);
+
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(docRef);
+    if (snap.exists()) {
+      throw new Error(`Ya existe una columna de precios para ${dateStr}.`);
+    }
+
+    transaction.set(docRef, {
+      fechaVigor: dateStr,
+      valores: {}
+    });
   });
 }
 
 export async function renameFixedPriceColumn(uid, oldId, newId, existingData) {
-  await setDoc(getDocRef(uid, "PreciosFijos", newId), {
-    ...(existingData || {}),
-    fechaVigor: newId
+  if (oldId === newId) return;
+
+  const oldRef = getDocRef(uid, "PreciosFijos", oldId);
+  const newRef = getDocRef(uid, "PreciosFijos", newId);
+
+  await runTransaction(db, async (transaction) => {
+    const oldSnap = await transaction.get(oldRef);
+    if (!oldSnap.exists()) {
+      throw new Error("La columna de precios original ya no existe.");
+    }
+
+    const newSnap = await transaction.get(newRef);
+    if (newSnap.exists()) {
+      throw new Error(`Ya existe una columna de precios para ${newId}.`);
+    }
+
+    const baseData = oldSnap.data() || existingData || {};
+    transaction.set(newRef, {
+      ...baseData,
+      fechaVigor: newId
+    });
+    transaction.delete(oldRef);
   });
-  await deleteDoc(getDocRef(uid, "PreciosFijos", oldId));
 }
 
 export async function deleteFixedPriceColumn(uid, dateId) {
@@ -86,27 +114,13 @@ export async function saveFixedPriceValue(uid, dateId, conceptId, numericValue) 
 
 export async function saveVariablePriceValue(uid, docId, conceptId, monthKey, numericValue) {
   const docRef = getDocRef(uid, "PreciosVariables", docId);
-  const campoMes = `meses.${monthKey}`;
 
-  try {
-    await updateDoc(docRef, {
-      [campoMes]: numericValue
-    });
-  } catch (error) {
-    if (
-      error?.code === "not-found" ||
-      String(error?.message || "").includes("No document to update")
-    ) {
-      await setDoc(
-        docRef,
-        {
-          idConcepto: conceptId,
-          meses: { [monthKey]: numericValue }
-        },
-        { merge: true }
-      );
-    } else {
-      throw error;
-    }
-  }
+  await setDoc(
+    docRef,
+    {
+      idConcepto: conceptId,
+      meses: { [monthKey]: numericValue }
+    },
+    { merge: true }
+  );
 }

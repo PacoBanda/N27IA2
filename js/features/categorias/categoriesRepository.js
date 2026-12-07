@@ -66,7 +66,7 @@ export function subscribeCategoriesCollection(uid, onNext, onError) {
 
 export async function ensureSystemCategoryDoc(uid, categoriaId, defaultPayload) {
   const docRef = getCategoryDocRef(uid, categoriaId);
-  await setDoc(docRef, defaultPayload);
+  await setDoc(docRef, defaultPayload, { merge: true });
 }
 
 export async function createNamedCategoryDoc(uid, docId, payload) {

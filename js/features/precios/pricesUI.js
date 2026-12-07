@@ -18,8 +18,6 @@ import {
   saveVariablePriceValue
 } from "./pricesRepository.js";
 
-const CURRENT_YEAR = String(new Date().getFullYear());
-
 let activeUid = null;
 let listaConceptos = [];
 let fixedPriceDocs = [];
@@ -173,7 +171,7 @@ async function handleChangeEvent(e) {
       const monthKey = target.dataset.mes;
       if (!idConcepto || !monthKey) return;
       const numericValue = parseNumericPrice(target.value);
-      const docId = `${idConcepto}_${CURRENT_YEAR}`;
+      const docId = `${idConcepto}_${String(new Date().getFullYear())}`;
       await saveVariablePriceValue(
         activeUid,
         docId,

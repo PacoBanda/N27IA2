@@ -20,7 +20,11 @@ export async function getClosedPayroll(uid, periodKey) {
 
 export async function saveClosedPayroll(uid, periodKey, closureData) {
   if (!uid || !periodKey) throw new Error("UID o periodo no válidos.");
-  await setDoc(doc(db, "usuarios", uid, "NominasCerradas", periodKey), closureData);
+  await setDoc(
+    doc(db, "usuarios", uid, "NominasCerradas", periodKey),
+    closureData,
+    { merge: true }
+  );
 }
 
 export async function getPayrollInputs(uid, periodKey) {

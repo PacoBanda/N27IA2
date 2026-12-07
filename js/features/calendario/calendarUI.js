@@ -65,6 +65,7 @@ function cambiarMes(delta) {
     fechaActual.getMonth() + delta,
     1
   );
+  datosMesActual = {}; // Resetear datos para evitar mostrar información del mes anterior
   subscribeCurrentMonth();
 }
 

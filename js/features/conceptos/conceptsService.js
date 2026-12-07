@@ -81,22 +81,66 @@ export function createEmptyConcept(defaultVariableId = "") {
   };
 }
 
+function createUniqueConceptSuffix() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  }
+
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function assertAllowedValue(value, options, label) {
+  const normalized = String(value || "").trim().toLowerCase();
+  const match = options.find(
+    (option) => option.id.toLowerCase() === normalized
+  );
+  if (!match) {
+    throw new Error(`Valor no válido para ${label}.`);
+  }
+  return match.id;
+}
+
 export function prepareConceptSave(mode, existingId, rawInput) {
   const conceptoTexto = String(rawInput?.concepto || "").trim();
   if (!conceptoTexto) {
     throw new Error("El nombre del concepto es obligatorio.");
   }
 
-  const slug = slugifyConceptName(conceptoTexto) || "concepto";
-  const conceptId = mode === "NUEVO" ? `C_N_${slug}` : existingId;
+  const slug = slugifyConceptName(conceptoTexto);
+  if (!slug) {
+    throw new Error("El nombre del concepto debe contener letras o números.");
+  }
+
+  const clase = assertAllowedValue(rawInput?.clase, CLASS_OPTIONS, "la clase");
+  const tipoPrecio = assertAllowedValue(
+    rawInput?.tipo_precio,
+    PRICE_TYPE_OPTIONS,
+    "el tipo de precio"
+  );
+  const formaPago = assertAllowedValue(
+    rawInput?.forma_pago,
+    PAYMENT_PERIOD_OPTIONS,
+    "la forma de pago"
+  );
+
+  const isNew = mode === "NUEVO";
+  if (!isNew && !existingId) {
+    throw new Error("No se ha indicado el concepto que se va a editar.");
+  }
+
+  // Los conceptos nuevos reciben un sufijo único para no sobrescribir
+  // documentos existentes con el mismo slug (por ejemplo, nombres repetidos).
+  const conceptId = isNew
+    ? `C_N_${slug}_${createUniqueConceptSuffix()}`
+    : existingId;
 
   const payload = {
     codigo_empresa: String(rawInput?.codigo_empresa || "").trim(),
     concepto: conceptoTexto,
-    clase: rawInput?.clase || "",
+    clase,
     variable_cantidad: rawInput?.variable_cantidad || "",
-    tipo_precio: rawInput?.tipo_precio || "",
-    forma_pago: rawInput?.forma_pago || ""
+    tipo_precio: tipoPrecio,
+    forma_pago: formaPago
   };
 
   return { conceptId, payload };

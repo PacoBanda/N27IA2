@@ -1,0 +1,55 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isOwner(uid) && isVerified();
+    }
+
+    // Payload exacto que escribe authService.registerWithEmail() justo
+    // después de crear la cuenta y antes de verificar el correo.
+    function isInitialProfileCreate() {
+      return request.resource.data.keys().hasAll(['nombre', 'email', 'creadoEn'])
+        && request.resource.data.keys().hasOnly(['nombre', 'email', 'creadoEn'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.email is string
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.creadoEn == request.time;
+    }
+
+    // Perfil raíz del usuario.
+    match /usuarios/{uid} {
+      // El alta inicial se permite sin email_verified para no romper el registro.
+      // Un usuario ya verificado también puede crear el perfil si faltaba.
+      allow create: if isOwner(uid) && (isVerified() || isInitialProfileCreate());
+
+      // Lectura y modificaciones posteriores exigen correo verificado.
+      allow read, update, delete: if isVerifiedOwner(uid);
+    }
+
+    // Todas las subcolecciones bajo el usuario:
+    // categorias, ConceptosNomina, PreciosFijos, PreciosVariables,
+    // NominasCerradas, diario, configuracion y cualquier colección futura.
+    match /usuarios/{uid}/{document=**} {
+      allow read, create, update, delete: if isVerifiedOwner(uid);
+    }
+
+    // Deniega explícitamente cualquier ruta fuera de usuarios/{uid}.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

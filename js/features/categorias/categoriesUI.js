@@ -22,6 +22,15 @@ let currentModel = null;
 let idFormulaEnEdicion = null;
 let idElementoEnEdicion = null;
 
+function escapeHtml(value = "") {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 function renderCurrentModel() {
   if (!currentModel) return;
 
@@ -74,6 +83,7 @@ function crearTarjetaCategoriaDOM(id, categoria) {
   const esContarDinamico = isDynamicCountCategory(id);
   const esTarjetaTurnos = id === CATEGORY_IDS.CONTAR_TURNOS;
   const isChecked = categoria.seleccionMultiple === true ? "checked" : "";
+  const safeDomId = String(id).replace(/[^a-zA-Z0-9_-]/g, "_");
 
   card.innerHTML = `
     <div style="margin-bottom: 8px;"><h2 class="category-title" style="margin: 0;"></h2></div>
@@ -84,8 +94,8 @@ function crearTarjetaCategoriaDOM(id, categoria) {
         ${
           esContarDinamico
             ? `<div style="display: flex; align-items: center; gap: 4px;">
-                <input type="checkbox" class="check-toggle-multiple" id="chk-mult-${id}" ${isChecked} style="width: 12px; height: 12px; margin: 0; cursor: pointer; accent-color: #000; border: 1.5px solid #000;">
-                <label for="chk-mult-${id}" style="font-size: 10px; font-weight: bold; cursor: pointer; color: #000; user-select: none;">Múltiple</label>
+                <input type="checkbox" class="check-toggle-multiple" id="chk-mult-${safeDomId}" ${isChecked} style="width: 12px; height: 12px; margin: 0; cursor: pointer; accent-color: #000; border: 1.5px solid #000;">
+                <label for="chk-mult-${safeDomId}" style="font-size: 10px; font-weight: bold; cursor: pointer; color: #000; user-select: none;">Múltiple</label>
               </div>`
             : "<div></div>"
         }
@@ -174,10 +184,10 @@ function crearTarjetaCategoriaDOM(id, categoria) {
           ${
             esTarjetaTurnos
               ? `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
-                  <input type="time" class="edit-input-inicio" value="${opc.horaInicio || "00:00"}" style="padding: 1px 2px; font-size: 10px; font-weight: bold; border: 1.5px solid #000;">
-                  <input type="time" class="edit-input-fin" value="${opc.horaFin || "00:00"}" style="padding: 1px 2px; font-size: 10px; font-weight: bold; border: 1.5px solid #000;">
+                  <input type="time" class="edit-input-inicio" value="${escapeHtml(opc.horaInicio || "00:00")}" style="padding: 1px 2px; font-size: 10px; font-weight: bold; border: 1.5px solid #000;">
+                  <input type="time" class="edit-input-fin" value="${escapeHtml(opc.horaFin || "00:00")}" style="padding: 1px 2px; font-size: 10px; font-weight: bold; border: 1.5px solid #000;">
                 </div>
-                <input type="number" step="0.01" class="edit-input-horas" value="${opc.totalHoras || 0}" style="padding: 2px 4px; font-size: 10px; font-weight: bold; border: 1.5px solid #000; width: 100%; box-sizing: border-box;">`
+                <input type="number" step="0.01" class="edit-input-horas" value="${escapeHtml(opc.totalHoras || 0)}" style="padding: 2px 4px; font-size: 10px; font-weight: bold; border: 1.5px solid #000; width: 100%; box-sizing: border-box;">`
               : ""
           }
           <div class="error-msg-edit" style="display:none; color:#cc0000; font-size:10px; font-weight:bold; margin-top:2px;">⚠️ Nombre duplicado</div>
@@ -188,7 +198,7 @@ function crearTarjetaCategoriaDOM(id, categoria) {
                 <div class="color-box-preset" data-color="#f472b6" style="background-color: #f472b6;"></div>
                 <div class="color-box-preset" data-color="#38bdf8" style="background-color: #38bdf8;"></div>
               </div>
-              <input type="color" class="edit-input-color" value="${opc.color || "#a3e635"}" style="width: 20px; height: 16px; border: 1px solid #000; padding: 0; cursor: pointer;">
+              <input type="color" class="edit-input-color" value="${escapeHtml(opc.color || "#a3e635")}" style="width: 20px; height: 16px; border: 1px solid #000; padding: 0; cursor: pointer;">
             </div>
             <div style="display: flex; justify-content: space-between; gap: 8px; margin-top: 4px;">
               <button type="button" class="btn-delete-item-edit" style="background:#ffcccc; border: 1.5px solid #cc0000; color:#cc0000; font-size: 9px; font-weight: bold; padding: 1px 6px; cursor: pointer;">Eliminar</button>
@@ -277,7 +287,7 @@ function crearTarjetaCategoriaDOM(id, categoria) {
 
       const detallesHorario =
         esTarjetaTurnos && opc.horaInicio
-          ? `<div style="font-size: 9px; opacity: 0.85; font-weight: normal; margin-top: 1px;">🕒 ${opc.horaInicio} a ${opc.horaFin} (${opc.totalHoras}h)</div>`
+          ? `<div style="font-size: 9px; opacity: 0.85; font-weight: normal; margin-top: 1px;">🕒 ${escapeHtml(opc.horaInicio)} a ${escapeHtml(opc.horaFin)} (${escapeHtml(opc.totalHoras)}h)</div>`
           : "";
 
       item.innerHTML = `
@@ -402,9 +412,7 @@ function crearTarjetaFormulaDOM(id, dataFormula, opcionesDisponibles) {
     </div>
     <div class="inline-editor-formula" style="display: ${estaAbierta ? "flex" : "none"}; flex-direction: column; gap: 6px; border: 1.5px dashed #605ca8; padding: 8px; margin-top: 8px; background: #fbfaff;">
       <div style="display:flex; flex-direction:column; gap:2px;">
-        <select class="select-variable-formula" style="padding:4px; border:1.5px solid #000; font-weight:bold; font-size:11px; background:#fff; width:100%;">
-          ${opcionesDisponibles.map((o) => `<option value="${o.id}">${o.nombre}</option>`).join("")}
-        </select>
+        <select class="select-variable-formula" style="padding:4px; border:1.5px solid #000; font-weight:bold; font-size:11px; background:#fff; width:100%;"></select>
       </div>
       <div style="display:flex; flex-direction:column; gap:2px; margin-top:2px;">
         <input type="number" step="any" class="input-numero-formula" placeholder="Número fijo (opcional)..." style="padding:4px; border:1.5px solid #000; font-weight:bold; font-size:11px; background:#fff; width:100%; box-sizing:border-box;">
@@ -423,6 +431,16 @@ function crearTarjetaFormulaDOM(id, dataFormula, opcionesDisponibles) {
   card.querySelector(".formula-card-title").textContent =
     `🧮 ${dataFormula.nombre || "Fórmula sin nombre"}`;
 
+  const variableSelect = card.querySelector(".select-variable-formula");
+  if (variableSelect) {
+    opcionesDisponibles.forEach((o) => {
+      const opt = document.createElement("option");
+      opt.value = o.id;
+      opt.textContent = o.nombre;
+      variableSelect.appendChild(opt);
+    });
+  }
+
   const listContainer = card.querySelector(".elements-list");
   subElementosAsociados.forEach((itemPieza, index) => {
     const itemRow = document.createElement("div");
@@ -435,8 +453,8 @@ function crearTarjetaFormulaDOM(id, dataFormula, opcionesDisponibles) {
     else if (itemPieza.signo === "*") itemRow.style.backgroundColor = "#fff9db";
     else if (itemPieza.signo === "/") itemRow.style.backgroundColor = "#e3fafc";
 
-    const symbol =
-      itemPieza.signo === "*" ? "×" : itemPieza.signo === "/" ? "÷" : itemPieza.signo;
+    const signSymbols = { "+": "+", "-": "-", "*": "×", "/": "÷" };
+    const symbol = signSymbols[itemPieza.signo] || "?";
 
     itemRow.innerHTML = `
       <div style="display:flex; align-items:center; gap:6px; max-width: 85%;">

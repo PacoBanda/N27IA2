@@ -1,4 +1,9 @@
 // js/features/categorias/categoriesService.js
+import { db } from "../../core/firebase-init.js";
+import {
+  doc,
+  runTransaction
+} from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
 import { state, setState } from "../../core/state.js";
 import { normalizeHex, getContrastingTextColor } from "../../shared/color.js";
 import {
@@ -6,16 +11,34 @@ import {
   DEFAULT_SYSTEM_DOCS,
   subscribeCategoriesCollection,
   ensureSystemCategoryDoc,
-  createNamedCategoryDoc,
   deleteCategoryDocument,
   updateCategoryMultipleSelection,
-  appendCategoryOption,
-  replaceCategoryOption,
   removeCategoryOption,
   updateFormulaComponents
 } from "./categoriesRepository.js";
 
 export { CATEGORY_IDS };
+
+const RESERVED_COUNT_CATEGORY_IDS = new Set([
+  CATEGORY_IDS.CONTAR_SISTEMA,
+  CATEGORY_IDS.CONTAR_TURNOS,
+  CATEGORY_IDS.CONTAR_TIPODIA,
+  "C_predefinida"
+]);
+
+const RESERVED_CATEGORY_SLUGS = new Set([
+  "sistema",
+  "predefinida",
+  "turnos",
+  "tipodia",
+  "lista_sistema",
+  "lista_turnos",
+  "lista_tipodia",
+  "complementos_de_cantidad"
+]);
+
+const pendingCategoryCreations = new Set();
+const pendingOptionSaves = new Set();
 
 function resolveUid(explicitUid) {
   return explicitUid || state.usuarioActual?.uid || null;
@@ -24,10 +47,101 @@ function resolveUid(explicitUid) {
 export function slugifyName(name = "") {
   return String(name)
     .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "_")
     .replace(/_+/g, "_")
     .replace(/^_|_$/g, "");
+}
+
+function getKnownCategoryEntries(kind = "count") {
+  const config = state.categoriesConfig;
+  if (!config || Array.isArray(config)) return [];
+
+  if (kind === "formula") {
+    return Array.isArray(config.formulas) ? config.formulas : [];
+  }
+
+  return [
+    ...(config.cantidad ? [config.cantidad] : []),
+    ...(Array.isArray(config.contar) ? config.contar : [])
+  ];
+}
+
+function getCategoryDocRef(uid, categoriaId) {
+  return doc(db, "usuarios", uid, "categorias", categoriaId);
+}
+
+function getCategoryOptionsFromDoc(snap) {
+  return snap.exists() && Array.isArray(snap.data().opciones)
+    ? snap.data().opciones
+    : [];
+}
+
+function validateCategoryName(name) {
+  const cleanName = String(name || "").trim();
+  if (!cleanName) {
+    throw new Error("El nombre de la categoría es obligatorio.");
+  }
+
+  const slug = slugifyName(cleanName);
+  if (!slug) {
+    throw new Error("El nombre debe contener al menos una letra o número.");
+  }
+
+  return { cleanName, slug };
+}
+
+function assertCountCategorySlugAllowed(slug) {
+  const docId = `C_${slug}`;
+  if (RESERVED_COUNT_CATEGORY_IDS.has(docId) || RESERVED_CATEGORY_SLUGS.has(slug)) {
+    throw new Error("Ese nombre está reservado para una categoría del sistema.");
+  }
+}
+
+function assertCategoryNameAvailable({ docId, slug, kind }) {
+  const entries = getKnownCategoryEntries(kind);
+  const normalizedSlug = slugifyName(slug);
+
+  const duplicate = entries.find((entry) => {
+    const existingId = String(entry?.id || "");
+    const existingSlug = slugifyName(entry?.data?.nombre || "");
+    return existingId === docId || (existingSlug && existingSlug === normalizedSlug);
+  });
+
+  if (duplicate) {
+    throw new Error("Ya existe una categoría con ese nombre.");
+  }
+}
+
+async function createCategoryDocIfAbsent(uid, docId, payload) {
+  const docRef = getCategoryDocRef(uid, docId);
+
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(docRef);
+    if (snap.exists()) {
+      throw new Error("Ya existe una categoría con ese nombre.");
+    }
+    transaction.set(docRef, payload);
+  });
+}
+
+function buildUniqueOptionId(categoryId, baseSlug, existingOptions = []) {
+  const baseId = `${categoryId}_E_${baseSlug}`;
+  const usedIds = new Set(
+    (Array.isArray(existingOptions) ? existingOptions : [])
+      .map((option) => String(option?.id || ""))
+      .filter(Boolean)
+  );
+
+  let candidate = baseId;
+  let counter = 2;
+  while (usedIds.has(candidate)) {
+    candidate = `${baseId}_${counter}`;
+    counter += 1;
+  }
+  return candidate;
 }
 
 export function getOptionTextColor(colorHex) {
@@ -64,20 +178,33 @@ export function buildOptionPayload({
   color,
   horaInicio = "00:00",
   horaFin = "00:00",
-  totalHoras = 0
+  totalHoras = 0,
+  existingOptions = []
 }) {
+  const cleanCategoryId = String(categoryId || "").trim();
+  if (!cleanCategoryId) {
+    throw new Error("La categoría del elemento no es válida.");
+  }
+
   const cleanName = String(name || "").trim();
+  if (!cleanName) {
+    throw new Error("El nombre del elemento es obligatorio.");
+  }
+
+  const baseSlug = slugifyName(cleanName);
+  if (!baseSlug) {
+    throw new Error("El nombre del elemento debe contener letras o números.");
+  }
+
   const normalizedColor = normalizeHex(color) || "#a3e635";
-  const prefix = String(categoryId || "").substring(0, 2) || "C_";
-  const baseSlug = slugifyName(cleanName) || "item";
 
   const option = {
-    id: `${prefix}E_${baseSlug}`,
+    id: buildUniqueOptionId(cleanCategoryId, baseSlug, existingOptions),
     valor: cleanName,
     color: normalizedColor
   };
 
-  if (categoryId === CATEGORY_IDS.CONTAR_TURNOS) {
+  if (cleanCategoryId === CATEGORY_IDS.CONTAR_TURNOS) {
     option.horaInicio = horaInicio || "00:00";
     option.horaFin = horaFin || "00:00";
     option.totalHoras = Number.isFinite(Number(totalHoras)) ? Number(totalHoras) : 0;
@@ -260,36 +387,60 @@ export async function createCountCategory(name, explicitUid = null) {
   const uid = resolveUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
 
-  const cleanName = String(name || "").trim();
-  if (!cleanName) return false;
+  const { cleanName, slug } = validateCategoryName(name);
+  assertCountCategorySlugAllowed(slug);
 
-  const slug = slugifyName(cleanName);
-  await createNamedCategoryDoc(uid, `C_${slug}`, {
-    nombre: cleanName,
-    seleccionMultiple: false,
-    opciones: []
-  });
-  return true;
+  const docId = `C_${slug}`;
+  assertCategoryNameAvailable({ docId, slug, kind: "count" });
+
+  if (pendingCategoryCreations.has(docId)) {
+    throw new Error("Ya se está creando una categoría con ese nombre.");
+  }
+
+  pendingCategoryCreations.add(docId);
+  try {
+    await createCategoryDocIfAbsent(uid, docId, {
+      nombre: cleanName,
+      seleccionMultiple: false,
+      opciones: []
+    });
+    return true;
+  } finally {
+    pendingCategoryCreations.delete(docId);
+  }
 }
 
 export async function createFormulaCategory(name, explicitUid = null) {
   const uid = resolveUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
 
-  const cleanName = String(name || "").trim();
-  if (!cleanName) return false;
+  const { cleanName, slug } = validateCategoryName(name);
 
-  const slug = slugifyName(cleanName);
-  await createNamedCategoryDoc(uid, `F_E_${slug}`, {
-    nombre: cleanName,
-    componentes: []
-  });
-  return true;
+  const docId = `F_E_${slug}`;
+  assertCategoryNameAvailable({ docId, slug, kind: "formula" });
+
+  if (pendingCategoryCreations.has(docId)) {
+    throw new Error("Ya se está creando una categoría con ese nombre.");
+  }
+
+  pendingCategoryCreations.add(docId);
+  try {
+    await createCategoryDocIfAbsent(uid, docId, {
+      nombre: cleanName,
+      componentes: []
+    });
+    return true;
+  } finally {
+    pendingCategoryCreations.delete(docId);
+  }
 }
 
 export async function deleteCategoryById(categoriaId, explicitUid = null) {
   const uid = resolveUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
+  if (isSystemFixedCategory(categoriaId) || RESERVED_COUNT_CATEGORY_IDS.has(categoriaId)) {
+    throw new Error("No se puede eliminar una categoría del sistema.");
+  }
   await deleteCategoryDocument(uid, categoriaId);
 }
 
@@ -302,9 +453,42 @@ export async function toggleCategoryMultiple(categoriaId, checked, explicitUid =
 export async function addCategoryOption(categoriaId, optionInput, explicitUid = null) {
   const uid = resolveUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
-  const newOption = buildOptionPayload({ categoryId, ...optionInput });
-  await appendCategoryOption(uid, categoriaId, newOption);
-  return newOption;
+
+  const cleanName = String(optionInput?.name || "").trim();
+  const saveKey = `${categoriaId}::${cleanName.toLowerCase()}`;
+
+  if (pendingOptionSaves.has(saveKey)) {
+    throw new Error("Ya se está guardando ese elemento.");
+  }
+
+  pendingOptionSaves.add(saveKey);
+  try {
+    return await runTransaction(db, async (transaction) => {
+      const docRef = getCategoryDocRef(uid, categoriaId);
+      const snap = await transaction.get(docRef);
+      if (!snap.exists()) {
+        throw new Error("La categoría ya no existe.");
+      }
+
+      const currentOptions = getCategoryOptionsFromDoc(snap);
+      if (hasDuplicateOptionName(currentOptions, cleanName)) {
+        throw new Error("Ya existe un elemento con ese nombre en esta categoría.");
+      }
+
+      const newOption = buildOptionPayload({
+        ...optionInput,
+        categoryId: categoriaId,
+        existingOptions: currentOptions
+      });
+
+      transaction.update(docRef, {
+        opciones: [...currentOptions, newOption]
+      });
+      return newOption;
+    });
+  } finally {
+    pendingOptionSaves.delete(saveKey);
+  }
 }
 
 export async function saveEditedCategoryOption(
@@ -315,11 +499,42 @@ export async function saveEditedCategoryOption(
 ) {
   const uid = resolveUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
+
+  const cleanName = String(updatedOption?.valor || "").trim();
+  if (!cleanName) {
+    throw new Error("El nombre del elemento es obligatorio.");
+  }
+  if (!slugifyName(cleanName)) {
+    throw new Error("El nombre del elemento debe contener letras o números.");
+  }
+
   const normalized = {
     ...updatedOption,
-    color: normalizeHex(updatedOption.color) || "#a3e635"
+    id: optionId,
+    valor: cleanName,
+    color: normalizeHex(updatedOption?.color) || "#a3e635"
   };
-  await replaceCategoryOption(uid, categoriaId, optionId, normalized);
+
+  await runTransaction(db, async (transaction) => {
+    const docRef = getCategoryDocRef(uid, categoriaId);
+    const snap = await transaction.get(docRef);
+    if (!snap.exists()) {
+      throw new Error("La categoría ya no existe.");
+    }
+
+    const currentOptions = getCategoryOptionsFromDoc(snap);
+    if (!currentOptions.some((option) => option.id === optionId)) {
+      throw new Error("El elemento ya no existe en esta categoría.");
+    }
+    if (hasDuplicateOptionName(currentOptions, cleanName, optionId)) {
+      throw new Error("Ya existe un elemento con ese nombre en esta categoría.");
+    }
+
+    const nextOptions = currentOptions.map((option) =>
+      option.id === optionId ? normalized : option
+    );
+    transaction.update(docRef, { opciones: nextOptions });
+  });
 }
 
 export async function deleteCategoryOption(categoriaId, optionId, explicitUid = null) {

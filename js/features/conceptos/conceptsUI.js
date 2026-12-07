@@ -27,6 +27,15 @@ const viewState = {
   modoEdicion: null // null | "NUEVO" | id_concepto
 };
 
+function escapeHtml(value = "") {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 function cleanupSubscriptions() {
   if (typeof unsubscribeVars === "function") {
     unsubscribeVars();
@@ -42,8 +51,8 @@ function renderPillsHtml(campo, opciones, valorActual) {
   return opciones
     .map((op) => {
       const activeClass = valorActual === op.id ? "active" : "";
-      const catClass = op.categoria || "";
-      return `<button type="button" class="btn-pill-brutal ${activeClass} ${catClass}" data-campo="${campo}" data-val="${op.id}"></button>`;
+      const catClass = escapeHtml(op.categoria || "");
+      return `<button type="button" class="btn-pill-brutal ${activeClass} ${catClass}" data-campo="${escapeHtml(campo)}" data-val="${escapeHtml(op.id)}"></button>`;
     })
     .join("");
 }
