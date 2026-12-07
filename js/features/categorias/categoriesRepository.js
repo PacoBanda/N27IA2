@@ -6,7 +6,6 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  getDoc,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
 
@@ -84,27 +83,11 @@ export async function updateCategoryMultipleSelection(uid, categoriaId, seleccio
   await updateDoc(docRef, { seleccionMultiple: Boolean(seleccionMultiple) });
 }
 
-export async function appendCategoryOption(uid, categoriaId, newOption) {
-  const docRef = getCategoryDocRef(uid, categoriaId);
-  const snap = await getDoc(docRef);
-  const currentOptions = snap.exists() ? snap.data().opciones || [] : [];
-  await updateDoc(docRef, { opciones: [...currentOptions, newOption] });
-}
-
-export async function replaceCategoryOption(uid, categoriaId, optionId, updatedOption) {
-  const docRef = getCategoryDocRef(uid, categoriaId);
-  const snap = await getDoc(docRef);
-  if (!snap.exists()) return;
-
-  const currentOptions = snap.data().opciones || [];
-  const nextOptions = currentOptions.map((opc) =>
-    opc.id === optionId ? updatedOption : opc
-  );
-  await updateDoc(docRef, { opciones: nextOptions });
-}
-
 export async function removeCategoryOption(uid, categoriaId, optionId) {
   const docRef = getCategoryDocRef(uid, categoriaId);
+  const { getDoc } = await import(
+    "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js"
+  );
   const snap = await getDoc(docRef);
   if (!snap.exists()) return;
 

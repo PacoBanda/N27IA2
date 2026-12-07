@@ -56,14 +56,55 @@ export function subscribeMonthData(uid, monthKey, onNext, onError) {
   );
 }
 
-export async function saveDayEntry(uid, monthKey, dayNumber, dayPayload, totalsMap) {
+function buildDayPatch(newPayload, previousPayload = {}) {
+  const hasData = newPayload && Object.keys(newPayload).length > 0;
+  if (!hasData) {
+    return deleteField();
+  }
+
+  const patch = { ...newPayload };
+
+  // Marcar claves de primer nivel eliminadas con deleteField()
+  Object.keys(previousPayload || {}).forEach((key) => {
+    if (!(key in newPayload)) {
+      patch[key] = deleteField();
+    }
+  });
+
+  // Marcar sub-claves eliminadas dentro de S_complementos
+  if (
+    previousPayload?.S_complementos &&
+    typeof previousPayload.S_complementos === "object" &&
+    newPayload?.S_complementos &&
+    typeof newPayload.S_complementos === "object"
+  ) {
+    const compPatch = { ...newPayload.S_complementos };
+    Object.keys(previousPayload.S_complementos).forEach((compId) => {
+      if (!(compId in newPayload.S_complementos)) {
+        compPatch[compId] = deleteField();
+      }
+    });
+    patch.S_complementos = compPatch;
+  }
+
+  return patch;
+}
+
+export async function saveDayEntry(
+  uid,
+  monthKey,
+  dayNumber,
+  dayPayload,
+  totalsMap,
+  previousDayPayload = {}
+) {
   const docRef = getMonthDocRef(uid, monthKey);
-  const hasData = dayPayload && Object.keys(dayPayload).length > 0;
+  const dayPatch = buildDayPatch(dayPayload, previousDayPayload);
 
   await setDoc(
     docRef,
     {
-      [String(dayNumber)]: hasData ? dayPayload : deleteField(),
+      [String(dayNumber)]: dayPatch,
       valoresTotales: totalsMap || {}
     },
     { merge: true }

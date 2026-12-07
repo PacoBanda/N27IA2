@@ -1,7 +1,9 @@
 // js/features/categorias/categoriesService.js
 import { db } from "../../core/firebase-init.js";
 import {
+  collection,
   doc,
+  getDocs,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
 import { state, setState } from "../../core/state.js";
@@ -13,8 +15,7 @@ import {
   ensureSystemCategoryDoc,
   deleteCategoryDocument,
   updateCategoryMultipleSelection,
-  removeCategoryOption,
-  updateFormulaComponents
+  removeCategoryOption
 } from "./categoriesRepository.js";
 
 export { CATEGORY_IDS };
@@ -39,6 +40,7 @@ const RESERVED_CATEGORY_SLUGS = new Set([
 
 const pendingCategoryCreations = new Set();
 const pendingOptionSaves = new Set();
+const attemptedSystemDocCreations = new Set();
 
 function resolveUid(explicitUid) {
   return explicitUid || state.usuarioActual?.uid || null;
@@ -55,6 +57,20 @@ export function slugifyName(name = "") {
     .replace(/^_|_$/g, "");
 }
 
+function normalizeComparableLabel(label = "") {
+  return String(label)
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function normalizeNonNegativeHours(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.round(num * 100) / 100;
+}
+
 function getKnownCategoryEntries(kind = "count") {
   const config = state.categoriesConfig;
   if (!config || Array.isArray(config)) return [];
@@ -67,6 +83,10 @@ function getKnownCategoryEntries(kind = "count") {
     ...(config.cantidad ? [config.cantidad] : []),
     ...(Array.isArray(config.contar) ? config.contar : [])
   ];
+}
+
+function getCategoriesCollectionRef(uid) {
+  return collection(db, "usuarios", uid, "categorias");
 }
 
 function getCategoryDocRef(uid, categoriaId) {
@@ -100,23 +120,55 @@ function assertCountCategorySlugAllowed(slug) {
   }
 }
 
-function assertCategoryNameAvailable({ docId, slug, kind }) {
-  const entries = getKnownCategoryEntries(kind);
+function hasDuplicateCategoryInEntries(entries, { docId, slug, cleanName }) {
   const normalizedSlug = slugifyName(slug);
+  const normalizedLabel = normalizeComparableLabel(cleanName);
 
-  const duplicate = entries.find((entry) => {
+  return (entries || []).some((entry) => {
     const existingId = String(entry?.id || "");
-    const existingSlug = slugifyName(entry?.data?.nombre || "");
-    return existingId === docId || (existingSlug && existingSlug === normalizedSlug);
-  });
+    const existingName = String(entry?.data?.nombre || "");
+    const existingSlug = slugifyName(existingName);
+    const existingLabel = normalizeComparableLabel(existingName);
 
-  if (duplicate) {
+    return (
+      existingId === docId ||
+      (normalizedSlug && existingSlug === normalizedSlug) ||
+      (normalizedLabel && existingLabel === normalizedLabel)
+    );
+  });
+}
+
+function assertCategoryNameAvailable({ docId, slug, cleanName, kind }) {
+  const entries = getKnownCategoryEntries(kind);
+  if (hasDuplicateCategoryInEntries(entries, { docId, slug, cleanName })) {
     throw new Error("Ya existe una categoría con ese nombre.");
   }
 }
 
-async function createCategoryDocIfAbsent(uid, docId, payload) {
+async function createCategoryDocIfAbsent(uid, docId, payload, kind) {
   const docRef = getCategoryDocRef(uid, docId);
+  const colRef = getCategoriesCollectionRef(uid);
+
+  // Obtenemos los documentos actuales fuera/antes de la transacción para validar colisiones de nombre/slug
+  const currentDocsSnap = await getDocs(colRef);
+  const candidateEntries = [];
+  currentDocsSnap.forEach((snapDoc) => {
+    const id = snapDoc.id;
+    const isFormula = id.startsWith("F_");
+    if ((kind === "formula" && isFormula) || (kind === "count" && !isFormula)) {
+      candidateEntries.push({ id, data: snapDoc.data() });
+    }
+  });
+
+  if (
+    hasDuplicateCategoryInEntries(candidateEntries, {
+      docId,
+      slug: payload.nombre,
+      cleanName: payload.nombre
+    })
+  ) {
+    throw new Error("Ya existe una categoría con ese nombre.");
+  }
 
   await runTransaction(db, async (transaction) => {
     const snap = await transaction.get(docRef);
@@ -207,7 +259,7 @@ export function buildOptionPayload({
   if (cleanCategoryId === CATEGORY_IDS.CONTAR_TURNOS) {
     option.horaInicio = horaInicio || "00:00";
     option.horaFin = horaFin || "00:00";
-    option.totalHoras = Number.isFinite(Number(totalHoras)) ? Number(totalHoras) : 0;
+    option.totalHoras = normalizeNonNegativeHours(totalHoras);
   }
 
   return option;
@@ -358,9 +410,31 @@ export function watchCategories(onModelChange, onError, explicitUid = null) {
       try {
         const model = processCategoriesSnapshot(snapshot);
 
-        if (model.missingSystemDocs.length > 0) {
-          for (const missing of model.missingSystemDocs) {
-            await ensureSystemCategoryDoc(uid, missing.id, missing.payload);
+        // Limpiar del registro de intentos los IDs que ya existen en el snapshot
+        const existingIds = new Set();
+        snapshot.forEach((d) => existingIds.add(d.id));
+        Array.from(attemptedSystemDocCreations).forEach((key) => {
+          if (key.startsWith(`${uid}::`)) {
+            const docId = key.split("::")[1];
+            if (existingIds.has(docId)) {
+              attemptedSystemDocCreations.delete(key);
+            }
+          }
+        });
+
+        const docsToCreateNow = model.missingSystemDocs.filter(
+          (missing) => !attemptedSystemDocCreations.has(`${uid}::${missing.id}`)
+        );
+
+        if (docsToCreateNow.length > 0) {
+          for (const missing of docsToCreateNow) {
+            const attemptKey = `${uid}::${missing.id}`;
+            attemptedSystemDocCreations.add(attemptKey);
+            try {
+              await ensureSystemCategoryDoc(uid, missing.id, missing.payload);
+            } catch (err) {
+              console.warn(`No se pudo inicializar documento del sistema ${missing.id}:`, err);
+            }
           }
           return;
         }
@@ -391,7 +465,7 @@ export async function createCountCategory(name, explicitUid = null) {
   assertCountCategorySlugAllowed(slug);
 
   const docId = `C_${slug}`;
-  assertCategoryNameAvailable({ docId, slug, kind: "count" });
+  assertCategoryNameAvailable({ docId, slug, cleanName, kind: "count" });
 
   if (pendingCategoryCreations.has(docId)) {
     throw new Error("Ya se está creando una categoría con ese nombre.");
@@ -399,11 +473,16 @@ export async function createCountCategory(name, explicitUid = null) {
 
   pendingCategoryCreations.add(docId);
   try {
-    await createCategoryDocIfAbsent(uid, docId, {
-      nombre: cleanName,
-      seleccionMultiple: false,
-      opciones: []
-    });
+    await createCategoryDocIfAbsent(
+      uid,
+      docId,
+      {
+        nombre: cleanName,
+        seleccionMultiple: false,
+        opciones: []
+      },
+      "count"
+    );
     return true;
   } finally {
     pendingCategoryCreations.delete(docId);
@@ -417,7 +496,7 @@ export async function createFormulaCategory(name, explicitUid = null) {
   const { cleanName, slug } = validateCategoryName(name);
 
   const docId = `F_E_${slug}`;
-  assertCategoryNameAvailable({ docId, slug, kind: "formula" });
+  assertCategoryNameAvailable({ docId, slug, cleanName, kind: "formula" });
 
   if (pendingCategoryCreations.has(docId)) {
     throw new Error("Ya se está creando una categoría con ese nombre.");
@@ -425,10 +504,15 @@ export async function createFormulaCategory(name, explicitUid = null) {
 
   pendingCategoryCreations.add(docId);
   try {
-    await createCategoryDocIfAbsent(uid, docId, {
-      nombre: cleanName,
-      componentes: []
-    });
+    await createCategoryDocIfAbsent(
+      uid,
+      docId,
+      {
+        nombre: cleanName,
+        componentes: []
+      },
+      "formula"
+    );
     return true;
   } finally {
     pendingCategoryCreations.delete(docId);
@@ -515,6 +599,10 @@ export async function saveEditedCategoryOption(
     color: normalizeHex(updatedOption?.color) || "#a3e635"
   };
 
+  if (categoriaId === CATEGORY_IDS.CONTAR_TURNOS && "totalHoras" in normalized) {
+    normalized.totalHoras = normalizeNonNegativeHours(normalized.totalHoras);
+  }
+
   await runTransaction(db, async (transaction) => {
     const docRef = getCategoryDocRef(uid, categoriaId);
     const snap = await transaction.get(docRef);
@@ -543,18 +631,37 @@ export async function deleteCategoryOption(categoriaId, optionId, explicitUid = 
   await removeCategoryOption(uid, categoriaId, optionId);
 }
 
-export async function addFormulaPiece(formulaId, currentComponents, pieceInput, explicitUid = null) {
+export async function addFormulaPiece(formulaId, _currentComponents, pieceInput, explicitUid = null) {
   const uid = resolveUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
   const piece = buildFormulaPiece(pieceInput);
   if (!piece) return false;
-  await updateFormulaComponents(uid, formulaId, [...(currentComponents || []), piece]);
+
+  await runTransaction(db, async (transaction) => {
+    const docRef = getCategoryDocRef(uid, formulaId);
+    const snap = await transaction.get(docRef);
+    if (!snap.exists()) {
+      throw new Error("La fórmula ya no existe.");
+    }
+    const existing = Array.isArray(snap.data().componentes) ? snap.data().componentes : [];
+    transaction.update(docRef, { componentes: [...existing, piece] });
+  });
+
   return true;
 }
 
-export async function removeFormulaPiece(formulaId, currentComponents, index, explicitUid = null) {
+export async function removeFormulaPiece(formulaId, _currentComponents, index, explicitUid = null) {
   const uid = resolveUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
-  const next = (currentComponents || []).filter((_, idx) => idx !== index);
-  await updateFormulaComponents(uid, formulaId, next);
+
+  await runTransaction(db, async (transaction) => {
+    const docRef = getCategoryDocRef(uid, formulaId);
+    const snap = await transaction.get(docRef);
+    if (!snap.exists()) {
+      throw new Error("La fórmula ya no existe.");
+    }
+    const existing = Array.isArray(snap.data().componentes) ? snap.data().componentes : [];
+    const next = existing.filter((_, idx) => idx !== index);
+    transaction.update(docRef, { componentes: next });
+  });
 }

@@ -9,16 +9,22 @@ import {
   deleteDayEntry
 } from "./calendarRepository.js";
 
+function cloneData(data) {
+  if (typeof structuredClone === "function") {
+    return structuredClone(data);
+  }
+  return JSON.parse(JSON.stringify(data));
+}
+
 function buildOrderedDayPayload(rawPayload, categoriesConfig) {
   const ordered = {};
 
   Object.keys(categoriesConfig || {}).forEach((catId) => {
-    if (rawPayload[catId] === undefined) return;
+    if (rawPayload[catId] === undefined || rawPayload[catId] === null) return;
 
     if (
       catId === "S_complementos" &&
-      typeof rawPayload.S_complementos === "object" &&
-      rawPayload.S_complementos !== null
+      typeof rawPayload.S_complementos === "object"
     ) {
       const sortedComplementos = {};
       const opcionesConfig = categoriesConfig.S_complementos?.opciones || [];
@@ -51,8 +57,8 @@ export function abrirEditorDia(
   categoriesConfig,
   callbackGuardar
 ) {
-  const datosDiaOriginales = datosMesActual?.[numeroDia] || {};
-  const payloadEdicionDia = JSON.parse(JSON.stringify(datosDiaOriginales || {}));
+  const datosDiaOriginales = cloneData(datosMesActual?.[numeroDia] || {});
+  const payloadEdicionDia = cloneData(datosDiaOriginales);
 
   const modal = document.getElementById("modal-editor-dia");
   const containerInputs = document.getElementById("categories-inputs-container");
@@ -248,7 +254,10 @@ export function abrirEditorDia(
 
   btnGuardar.onclick = async () => {
     const uid = state.usuarioActual?.uid;
-    if (!uid) return;
+    if (!uid) {
+      await showAlert("No hay una sesión de usuario activa.", "⚠️ SESIÓN");
+      return;
+    }
 
     try {
       btnGuardar.disabled = true;
@@ -260,7 +269,7 @@ export function abrirEditorDia(
       );
       const tieneDatos = Object.keys(payloadOrdenado).length > 0;
 
-      const copiaMes = JSON.parse(JSON.stringify(datosMesActual || {}));
+      const copiaMes = cloneData(datosMesActual || {});
       if (tieneDatos) {
         copiaMes[numeroDia] = payloadOrdenado;
       } else {
@@ -276,7 +285,8 @@ export function abrirEditorDia(
         monthKey,
         numeroDia,
         tieneDatos ? payloadOrdenado : null,
-        totalesActualizados
+        totalesActualizados,
+        datosDiaOriginales
       );
 
       modal.classList.add("hidden");
@@ -290,7 +300,10 @@ export function abrirEditorDia(
 
   btnEliminar.onclick = async () => {
     const uid = state.usuarioActual?.uid;
-    if (!uid) return;
+    if (!uid) {
+      await showAlert("No hay una sesión de usuario activa.", "⚠️ SESIÓN");
+      return;
+    }
 
     const confirmado = await showConfirm(
       `¿Deseas eliminar todos los datos introducidos para el día ${numeroDia}?`,
@@ -300,7 +313,7 @@ export function abrirEditorDia(
 
     try {
       btnEliminar.disabled = true;
-      const copiaMes = JSON.parse(JSON.stringify(datosMesActual || {}));
+      const copiaMes = cloneData(datosMesActual || {});
       delete copiaMes[numeroDia];
       delete copiaMes["valoresTotales"];
 

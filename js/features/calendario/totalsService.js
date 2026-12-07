@@ -1,11 +1,188 @@
 // js/features/calendario/totalsService.js
 
-function isSafeArithmeticExpression(expr) {
-  return /^[0-9.+\-*/()\s]+$/.test(expr);
+function tokenizeArithmeticExpression(expr) {
+  const tokens = [];
+  let i = 0;
+
+  while (i < expr.length) {
+    const ch = expr[i];
+
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+
+    if (/[0-9.]/.test(ch)) {
+      let numStr = "";
+      let dotCount = 0;
+
+      while (i < expr.length && /[0-9.]/.test(expr[i])) {
+        if (expr[i] === ".") {
+          dotCount += 1;
+          if (dotCount > 1) {
+            throw new Error(`Número mal formado en expresión: ${expr}`);
+          }
+        }
+        numStr += expr[i];
+        i += 1;
+      }
+
+      if (numStr === ".") {
+        throw new Error(`Número inválido en expresión: ${expr}`);
+      }
+
+      const parsed = Number(numStr);
+      if (!Number.isFinite(parsed)) {
+        throw new Error(`Valor numérico fuera de rango: ${numStr}`);
+      }
+
+      tokens.push({ type: "number", value: parsed });
+      continue;
+    }
+
+    if ("+-*/()".includes(ch)) {
+      tokens.push({ type: "op", value: ch });
+      i += 1;
+      continue;
+    }
+
+    throw new Error(`Carácter no permitido en expresión: "${ch}"`);
+  }
+
+  return tokens;
 }
 
-export function calcularTotales(datosMesActual = {}, categoriesConfig = {}, fechaActual = new Date()) {
-  if (!categoriesConfig || typeof categoriesConfig !== "object" || Object.keys(categoriesConfig).length === 0) {
+function evaluateArithmeticExpression(expr) {
+  const tokens = tokenizeArithmeticExpression(expr);
+  if (tokens.length === 0) {
+    return 0;
+  }
+
+  let pos = 0;
+
+  function peek() {
+    return tokens[pos] || null;
+  }
+
+  function consume(expectedValue = null) {
+    const current = tokens[pos] || null;
+    if (!current || (expectedValue !== null && current.value !== expectedValue)) {
+      return null;
+    }
+    pos += 1;
+    return current;
+  }
+
+  function parseExpression() {
+    let left = parseTerm();
+
+    while (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
+      const op = consume().value;
+      const right = parseTerm();
+      left = op === "+" ? left + right : left - right;
+    }
+
+    return left;
+  }
+
+  function parseTerm() {
+    let left = parseUnary();
+
+    while (peek()?.type === "op" && (peek().value === "*" || peek().value === "/")) {
+      const op = consume().value;
+      const right = parseUnary();
+      if (op === "/") {
+        if (right === 0) {
+          throw new Error("División por cero en fórmula.");
+        }
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+    }
+
+    return left;
+  }
+
+  function parseUnary() {
+    if (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
+      const op = consume().value;
+      const operand = parseUnary();
+      return op === "-" ? -operand : operand;
+    }
+    return parsePrimary();
+  }
+
+  function parsePrimary() {
+    const token = peek();
+    if (!token) {
+      throw new Error("Fin inesperado de expresión.");
+    }
+
+    if (token.type === "number") {
+      consume();
+      return token.value;
+    }
+
+    if (token.type === "op" && token.value === "(") {
+      consume("(");
+      const val = parseExpression();
+      if (!consume(")")) {
+        throw new Error("Falta paréntesis de cierre ')'.");
+      }
+      return val;
+    }
+
+    throw new Error(`Token inesperado: ${token.value}`);
+  }
+
+  const result = parseExpression();
+  if (pos !== tokens.length) {
+    throw new Error("Tokens sobrantes al evaluar la expresión.");
+  }
+
+  return result;
+}
+
+function buildFormulaExpression(componentes = [], scopeVariables = {}, resolvedFormulaIds = new Set()) {
+  let expr = "";
+  let hasUnresolvedFormulaRef = false;
+
+  for (const comp of componentes) {
+    if (comp?.esNumeroFijo) {
+      const fixedVal = Number(comp.valorFijo);
+      const safeFixed = Number.isFinite(fixedVal) ? fixedVal : 0;
+      expr += ` ${comp.signo || ""} ${safeFixed} `;
+      continue;
+    }
+
+    const varId = comp?.variableId;
+    if (typeof varId === "string" && varId.startsWith("F_E_") && !resolvedFormulaIds.has(varId)) {
+      hasUnresolvedFormulaRef = true;
+      break;
+    }
+
+    const varVal = Number(scopeVariables[varId] || 0);
+    const safeVarVal = Number.isFinite(varVal) ? varVal : 0;
+    expr += ` ${comp?.signo || ""} ${safeVarVal} `;
+  }
+
+  return {
+    expr: expr.trim(),
+    hasUnresolvedFormulaRef
+  };
+}
+
+export function calcularTotales(
+  datosMesActual = {},
+  categoriesConfig = {},
+  fechaActual = new Date()
+) {
+  if (
+    !categoriesConfig ||
+    typeof categoriesConfig !== "object" ||
+    Object.keys(categoriesConfig).length === 0
+  ) {
     return null;
   }
 
@@ -63,46 +240,67 @@ export function calcularTotales(datosMesActual = {}, categoriesConfig = {}, fech
     }
   });
 
-  Object.keys(categoriesConfig).forEach((catId) => {
-    if (!catId.startsWith("F_E_")) return;
+  const formulaIds = Object.keys(categoriesConfig).filter((id) => id.startsWith("F_E_"));
+  const resolvedFormulaIds = new Set();
+  const pendingFormulaIds = [...formulaIds];
+  const maxPasses = Math.max(1, pendingFormulaIds.length + 1);
 
-    const fConf = categoriesConfig[catId];
-    const componentes = Array.isArray(fConf?.componentes) ? fConf.componentes : [];
-    let expr = "";
+  for (let pass = 0; pass < maxPasses && pendingFormulaIds.length > 0; pass += 1) {
+    let progressed = false;
+    const stillPending = [];
 
-    componentes.forEach((comp) => {
-      const val = comp.esNumeroFijo
-        ? Number(comp.valorFijo)
-        : Number(scopeVariables[comp.variableId] || 0);
-      expr += ` ${comp.signo || ""} ${Number.isFinite(val) ? val : 0} `;
-    });
+    for (const catId of pendingFormulaIds) {
+      const fConf = categoriesConfig[catId];
+      const componentes = Array.isArray(fConf?.componentes) ? fConf.componentes : [];
+      const { expr, hasUnresolvedFormulaRef } = buildFormulaExpression(
+        componentes,
+        scopeVariables,
+        resolvedFormulaIds
+      );
 
-    const trimmedExpr = expr.trim();
-    if (!trimmedExpr) {
-      mapaTotalesConsolidados[catId] = 0;
-      scopeVariables[catId] = 0;
-      return;
+      if (hasUnresolvedFormulaRef && pass < maxPasses - 1) {
+        stillPending.push(catId);
+        continue;
+      }
+
+      if (!expr) {
+        mapaTotalesConsolidados[catId] = 0;
+        scopeVariables[catId] = 0;
+        resolvedFormulaIds.add(catId);
+        progressed = true;
+        continue;
+      }
+
+      try {
+        const resultado = evaluateArithmeticExpression(expr);
+        const redondeado = Number.isFinite(resultado)
+          ? Math.round(resultado * 100) / 100
+          : 0;
+        mapaTotalesConsolidados[catId] = redondeado;
+        scopeVariables[catId] = redondeado;
+        resolvedFormulaIds.add(catId);
+        progressed = true;
+      } catch (err) {
+        console.error("Error al calcular fórmula:", catId, err);
+        mapaTotalesConsolidados[catId] = 0;
+        scopeVariables[catId] = 0;
+        resolvedFormulaIds.add(catId);
+        progressed = true;
+      }
     }
 
-    if (!isSafeArithmeticExpression(trimmedExpr)) {
-      console.warn(`[Seguridad] Expresión bloqueada por caracteres no válidos en: ${catId}`, trimmedExpr);
-      mapaTotalesConsolidados[catId] = 0;
-      scopeVariables[catId] = 0;
-      return;
-    }
+    pendingFormulaIds.length = 0;
+    pendingFormulaIds.push(...stillPending);
 
-    try {
-      const resultado = Function(`"use strict"; return (${trimmedExpr});`)();
-      const redondeado = Number.isFinite(resultado)
-        ? Math.round(resultado * 100) / 100
-        : 0;
-      mapaTotalesConsolidados[catId] = redondeado;
-      scopeVariables[catId] = redondeado;
-    } catch (err) {
-      console.error("Error al calcular fórmula:", catId, err);
-      mapaTotalesConsolidados[catId] = 0;
-      scopeVariables[catId] = 0;
+    if (!progressed) {
+      break;
     }
+  }
+
+  // Cualquier fórmula restante por ciclo o referencia no resuelta queda en 0
+  pendingFormulaIds.forEach((catId) => {
+    mapaTotalesConsolidados[catId] = 0;
+    scopeVariables[catId] = 0;
   });
 
   Object.keys(mapaTotalesConsolidados).forEach((key) => {

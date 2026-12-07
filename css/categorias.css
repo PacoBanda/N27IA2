@@ -23,21 +23,11 @@ body {
     gap: 8px;
     padding: 10px;
     width: 100%;
-    max-width: 850px;
+    max-width: 480px;
     background: #ff75d8;
     border: 3px solid #000;
     margin-bottom: 15px;
     box-shadow: 4px 4px 0px #000000;
-}
-
-/* Contenedor Principal Ajustado al Contenido */
-.main-container {
-    width: 100%;
-    max-width: 850px;
-    background: #ffffff;
-    border: 3px solid #000000;
-    padding: 15px;
-    box-shadow: 5px 5px 0px #000000;
 }
 
 h2.titulo-modulo {
@@ -51,12 +41,12 @@ h2.titulo-modulo {
 /* Rejilla optimizada: 1 columna por defecto (Móvil) */
 .grid-columnas {
     display: grid;
-    grid-template-columns: 1fr; 
+    grid-template-columns: 1fr;
     gap: 15px;
     align-items: start;
     justify-content: center;
     width: 100%;
-    max-width: 480px; /* Ancho idóneo para lectura vertical en móvil */
+    max-width: 480px;
     margin: 0 auto;
 }
 
@@ -73,7 +63,7 @@ h2.titulo-modulo {
     border: 3px solid #000000;
     padding: 12px;
     box-shadow: 4px 4px 0px #000000;
-    min-height: auto; /* 'auto' evita que dejen huecos gigantes en móvil */
+    min-height: auto;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -183,6 +173,7 @@ h2.titulo-modulo {
     text-align: right;
     user-select: none;
 }
+
 .btn-delete-card:hover {
     text-decoration: underline;
 }
@@ -216,7 +207,7 @@ input[type="text"], input[type="number"], select {
 }
 
 .btn-add-concept-yellow {
-    background: #eef200; 
+    background: #eef200;
     color: #000000;
     border: 2px solid #000000;
     font-weight: bold;
@@ -228,22 +219,15 @@ input[type="text"], input[type="number"], select {
     width: 100%;
     text-align: center;
 }
+
 .btn-add-concept-yellow:active {
     transform: translate(1px, 1px);
     box-shadow: 1px 1px 0px #000000;
 }
 
-/* MÁXIMA SEPARACIÓN PARA LOS BOTONES "X" Y "OK" */
-.inline-form-add div[style*="justify-content: flex-end"],
-.element-item div[style*="justify-content: flex-end"] {
-    display: flex !important;
-    gap: 16px !important;
-    margin-top: 10px !important;
-}
-
 .inline-form-add button,
 .element-item button {
-    padding: 4px 12px !important;
+    padding: 4px 12px;
 }
 
 /* --- BOTÓN VOLVER NEO-BRUTALISTA --- */
@@ -264,14 +248,6 @@ input[type="text"], input[type="number"], select {
     box-shadow: 1px 1px 0px #000000;
 }
 
-/* --- CENTRADO GLOBAL DEL CONTENIDO --- */
-#app-container {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
 /* ==========================================================================
    === AJUSTES PARA PANTALLAS GRANDES (TABLET / PC) ===
    ========================================================================== */
@@ -279,13 +255,17 @@ input[type="text"], input[type="number"], select {
     body {
         padding: 20px;
     }
-    
+
+    .calendar-header,
     .grid-columnas {
-        grid-template-columns: repeat(2, 1fr); /* Vuelve a 2 columnas en PC */
-        max-width: 850px; /* Recupera tu ancho original de escritorio */
+        max-width: 850px;
+    }
+
+    .grid-columnas {
+        grid-template-columns: repeat(2, 1fr);
     }
 
     .btn-add-concept-yellow {
-        width: auto; /* En PC el botón no necesita ocupar todo el ancho */
+        width: auto;
     }
 }

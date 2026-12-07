@@ -65,7 +65,7 @@ function cambiarMes(delta) {
     fechaActual.getMonth() + delta,
     1
   );
-  datosMesActual = {}; // Resetear datos para evitar mostrar información del mes anterior
+  datosMesActual = {};
   subscribeCurrentMonth();
 }
 
@@ -174,6 +174,13 @@ function abrirModalNotaCompleta(numeroDia, fechaRef, textoNota) {
   };
 }
 
+function resolveSingleOptionId(rawValue) {
+  if (Array.isArray(rawValue)) {
+    return rawValue[0] || null;
+  }
+  return rawValue || null;
+}
+
 function buildSlotCell(slotKey, datosDia) {
   const col = document.createElement("div");
   col.className = "day-col";
@@ -236,18 +243,20 @@ export function renderizarCalendarioCompleto() {
     const row = document.createElement("div");
     row.className = "day-row";
 
+    const turnoId = resolveSingleOptionId(datosDia.C_turnos);
     const catTurnos = categoriesConfig["C_turnos"];
-    if (datosDia.C_turnos && Array.isArray(catTurnos?.opciones)) {
-      const opcionTurno = catTurnos.opciones.find((o) => o.id === datosDia.C_turnos);
+    if (turnoId && Array.isArray(catTurnos?.opciones)) {
+      const opcionTurno = catTurnos.opciones.find((o) => o.id === turnoId);
       if (opcionTurno?.color) {
         row.style.setProperty("--color-turno", opcionTurno.color);
         row.classList.add("con-turno");
       }
     }
 
+    const tipoId = resolveSingleOptionId(datosDia.C_tipodia);
     const catTipos = categoriesConfig["C_tipodia"];
-    if (datosDia.C_tipodia && Array.isArray(catTipos?.opciones)) {
-      const opcionTipo = catTipos.opciones.find((o) => o.id === datosDia.C_tipodia);
+    if (tipoId && Array.isArray(catTipos?.opciones)) {
+      const opcionTipo = catTipos.opciones.find((o) => o.id === tipoId);
       if (opcionTipo?.color) {
         row.style.setProperty("--color-tipo", opcionTipo.color);
         row.classList.add("con-tipo");
@@ -335,6 +344,8 @@ export function initCalendarUI(uid) {
   activeUid = uid;
   bindStaticControls();
 
+  subscribeCurrentMonth();
+
   unsubscribeSlots = subscribeCalendarSlotsConfig(
     uid,
     (slotsData) => {
@@ -353,7 +364,6 @@ export function initCalendarUI(uid) {
     uid,
     (catsMap) => {
       categoriesConfig = catsMap || {};
-      subscribeCurrentMonth();
       actualizarPantallaCompleta();
     },
     async (err) => {
