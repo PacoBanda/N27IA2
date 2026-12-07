@@ -61,10 +61,10 @@ function renderEditRow(tbody, data) {
   tbody.innerHTML = `
     <tr class="fila-edicion-activa">
       <td>
-        <input type="text" id="input-concepto-codigo" class="input-brutal-style" style="width: 40px;">
+        <input type="text" id="input-concepto-codigo" aria-label="Código de empresa" class="input-brutal-style" style="width: 40px;">
       </td>
       <td>
-        <input type="text" id="input-concepto-nombre" class="input-brutal-style" style="width: 100%; min-width: 150px;">
+        <input type="text" id="input-concepto-nombre" aria-label="Nombre del concepto" class="input-brutal-style" style="width: 100%; min-width: 150px;">
       </td>
       <td>
         <div class="columna-vertical">
@@ -142,9 +142,24 @@ async function handleSaveInline() {
   const tbody = document.getElementById("tbody-conceptos");
   if (!tbody) return;
 
+  const editingId = viewState.modoEdicion;
+  const isEditingExisting = editingId && editingId !== "NUEVO";
+  if (isEditingExisting && !viewState.conceptos.some((c) => c.id === editingId)) {
+    viewState.modoEdicion = null;
+    renderConceptsUI();
+    await showAlert(
+      "El concepto que estabas editando ya no existe.",
+      "⚠️ AVISO"
+    );
+    return;
+  }
+
   const getPillValue = (campo) =>
     tbody.querySelector(`.btn-pill-brutal[data-campo="${campo}"].active`)
       ?.dataset.val || "";
+
+  const btnGuardar = document.getElementById("btn-guardar-inline");
+  const btnCancelar = document.getElementById("btn-cancelar-inline");
 
   const rawInput = {
     codigo_empresa: document.getElementById("input-concepto-codigo")?.value || "",
@@ -156,9 +171,12 @@ async function handleSaveInline() {
   };
 
   try {
+    if (btnGuardar) btnGuardar.disabled = true;
+    if (btnCancelar) btnCancelar.disabled = true;
+
     const { conceptId, payload } = prepareConceptSave(
-      viewState.modoEdicion,
-      viewState.modoEdicion,
+      editingId,
+      editingId,
       rawInput
     );
     await saveConceptDoc(activeUid, conceptId, payload);
@@ -169,10 +187,13 @@ async function handleSaveInline() {
       err?.message || "Error guardando el concepto.",
       "⚠️ REVISAR DATOS"
     );
+  } finally {
+    if (btnGuardar) btnGuardar.disabled = false;
+    if (btnCancelar) btnCancelar.disabled = false;
   }
 }
 
-async function handleDeleteConcept(conceptId) {
+async function handleDeleteConcept(conceptId, triggerButton = null) {
   if (!activeUid || !conceptId) return;
 
   const conceptObj = viewState.conceptos.find((c) => c.id === conceptId);
@@ -185,12 +206,15 @@ async function handleDeleteConcept(conceptId) {
   if (!confirmed) return;
 
   try {
+    if (triggerButton) triggerButton.disabled = true;
     await deleteConceptDoc(activeUid, conceptId);
   } catch (err) {
     await showAlert(
       err?.message || "Error eliminando el concepto.",
       "❌ ERROR"
     );
+  } finally {
+    if (triggerButton) triggerButton.disabled = false;
   }
 }
 
@@ -264,10 +288,10 @@ export function renderConceptsUI() {
     }
 
     const tdCant = document.createElement("td");
-    if (v) {
+    if (c.variable_cantidad) {
       const pill = document.createElement("span");
-      pill.className = `pill-variable ${v.categoria || ""}`;
-      pill.textContent = v.nombre;
+      pill.className = `pill-variable ${v?.categoria || ""}`;
+      pill.textContent = v ? v.nombre : `(${c.variable_cantidad})`;
       tdCant.appendChild(pill);
     } else {
       tdCant.textContent = "—";
@@ -284,9 +308,10 @@ export function renderConceptsUI() {
     const btnDel = document.createElement("button");
     btnDel.type = "button";
     btnDel.className = "btn-delete-link";
+    btnDel.setAttribute("aria-label", `Eliminar ${c.concepto || "concepto"}`);
     btnDel.dataset.id = c.id;
     btnDel.textContent = "❌";
-    btnDel.onclick = () => handleDeleteConcept(c.id);
+    btnDel.onclick = () => handleDeleteConcept(c.id, btnDel);
     tdAccion.appendChild(btnDel);
 
     tr.append(tdCod, tdConcepto, tdClase, tdCant, tdPrecio, tdPago, tdAccion);

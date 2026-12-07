@@ -1,3 +1,10 @@
+```[cite: 13]
+
+---
+
+### 2. `conceptos.css`
+
+```css
 /* ==========================================================================
    1. BASE Y LAYOUT (Mobile-first, sin contenedor)
    ========================================================================== */
@@ -12,7 +19,7 @@ body {
   padding: 2px;
   display: flex;
   flex-direction: column;
-  width: 100vw;
+  width: 100%;
 }
 
 h2.titulo-modulo {
@@ -75,7 +82,7 @@ th, td {
 #tabla-conceptos th:nth-child(2), 
 #tabla-conceptos td:nth-child(2) { 
     text-align: left; 
-    white-space: normal; /* Permite el salto de línea */
+    white-space: normal;
     min-width: 100px;    
     max-width: 300px;    
 }
@@ -98,8 +105,8 @@ th, td {
 
 /* 5. Ajuste de Acciones - Modo Edición */
 .fila-edicion-activa td:last-child {
-    width: auto !important;
-    min-width: 85px; /* Espacio suficiente para que no se aplasten Save y Salir */
+    width: auto;
+    min-width: 85px;
     vertical-align: middle;
 }
 

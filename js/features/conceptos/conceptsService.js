@@ -54,9 +54,24 @@ export function sortConcepts(concepts = []) {
     if (prioA !== prioB) {
       return prioA - prioB;
     }
-    return String(a.codigo_empresa || "").localeCompare(
-      String(b.codigo_empresa || "")
+
+    const codeA = String(a.codigo_empresa || "").trim();
+    const codeB = String(b.codigo_empresa || "").trim();
+    const byCode = codeA.localeCompare(codeB, undefined, { numeric: true });
+    if (byCode !== 0) {
+      return byCode;
+    }
+
+    const byName = String(a.concepto || "").localeCompare(
+      String(b.concepto || ""),
+      undefined,
+      { sensitivity: "base" }
     );
+    if (byName !== 0) {
+      return byName;
+    }
+
+    return String(a.id || "").localeCompare(String(b.id || ""));
   });
 }
 
@@ -100,6 +115,14 @@ function assertAllowedValue(value, options, label) {
   return match.id;
 }
 
+function normalizeCompanyCode(rawCode) {
+  const cleaned = String(rawCode ?? "").trim();
+  if (cleaned.length > 20) {
+    throw new Error("El código de empresa no puede superar los 20 caracteres.");
+  }
+  return cleaned;
+}
+
 export function prepareConceptSave(mode, existingId, rawInput) {
   const conceptoTexto = String(rawInput?.concepto || "").trim();
   if (!conceptoTexto) {
@@ -111,6 +134,7 @@ export function prepareConceptSave(mode, existingId, rawInput) {
     throw new Error("El nombre del concepto debe contener letras o números.");
   }
 
+  const codigoEmpresa = normalizeCompanyCode(rawInput?.codigo_empresa);
   const clase = assertAllowedValue(rawInput?.clase, CLASS_OPTIONS, "la clase");
   const tipoPrecio = assertAllowedValue(
     rawInput?.tipo_precio,
@@ -135,10 +159,10 @@ export function prepareConceptSave(mode, existingId, rawInput) {
     : existingId;
 
   const payload = {
-    codigo_empresa: String(rawInput?.codigo_empresa || "").trim(),
+    codigo_empresa: codigoEmpresa,
     concepto: conceptoTexto,
     clase,
-    variable_cantidad: rawInput?.variable_cantidad || "",
+    variable_cantidad: String(rawInput?.variable_cantidad || ""),
     tipo_precio: tipoPrecio,
     forma_pago: formaPago
   };
