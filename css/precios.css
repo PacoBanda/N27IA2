@@ -13,6 +13,7 @@ body {
   margin: 0;
   padding: 10px;
   color: #333;
+  width: 100%;
 }
 
 .hidden {
@@ -37,7 +38,7 @@ body {
 
 .btn-toggle-brutal {
   width: 100%;
-  max-width: 400px; /* Corrección responsiva: no desborda en móviles */
+  max-width: 400px;
   background: #fff;
   border: 2px solid #000;
   font-weight: bold;
@@ -46,6 +47,21 @@ body {
   cursor: pointer;
   box-shadow: 2px 2px 0px #000;
   text-transform: uppercase;
+}
+
+.btn-toggle-brutal.btn-volver-menu {
+  width: auto;
+  max-width: none;
+  padding: 8px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icono-volver {
+  width: 18px;
+  height: 16px;
+  display: block;
 }
 
 .btn-toggle-brutal:hover {
@@ -80,7 +96,7 @@ body {
 }
 
 .cabecera-seccion > * {
-  margin: 0 !important;
+  margin: 0;
 }
 
 .banner-titulo {
@@ -93,11 +109,11 @@ body {
 }
 
 .banner-titulo.fijo {
-  background-color: #d291bc; /* Pastel Brutalist Pink */
+  background-color: #d291bc;
 }
 
 .banner-titulo.variable {
-  background-color: #7cd197; /* Pastel Brutalist Green */
+  background-color: #7cd197;
 }
 
 /* ==========================================================================
@@ -116,17 +132,15 @@ body {
   font-size: 11px;
 }
 
-/* Permitir que la matriz variable se expanda lo que necesite */
 #bloque-variable .tabla-precios {
-  width: max-content; 
+  width: max-content;
   min-width: 100%;
 }
 
 #Tabla_PrecioFijo {
-  width: auto !important;
+  width: auto;
 }
 
-/* Encabezado pegajoso */
 .tabla-precios thead th {
   position: sticky;
   top: 0;
@@ -143,26 +157,24 @@ body {
   vertical-align: middle;
 }
 
-/* Ancho compacto ajustado para celdas de meses y precios fijos */
 .tabla-precios th:not(:first-child),
 .tabla-precios td:not(:first-child) {
-  min-width: 62px !important;
-  width: 62px !important;
-  padding: 4px 1px !important;
+  min-width: 62px;
+  width: 62px;
+  padding: 4px 1px;
 }
 
-/* Primera columna: Conceptos fija a la izquierda */
 .tabla-precios td:first-child {
   text-align: left;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
+  padding-left: 10px;
+  padding-right: 10px;
   font-weight: bold;
   background-color: #fff;
   position: sticky;
   left: 0;
   z-index: 5;
   border-right: 2px solid #000;
-  min-width: 160px; /* Ancho cómodo para nombres de conceptos */
+  min-width: 160px;
 }
 
 .tabla-precios thead th:first-child {
@@ -175,11 +187,13 @@ body {
 /* ==========================================================================
    5. COMPONENTES INTERACTIVOS INTERNOS (INPUTS Y ACCIONES)
    ========================================================================== */
-#btnAñadirFijo {
+#btnAñadirFijo.btn-anadir-fijo {
+  width: auto;
+  max-width: none;
   background: #fff;
   border: 2px solid #000;
   font-weight: bold;
-  padding: 6px 12px;
+  padding: 6px 14px;
   font-size: 11px;
   cursor: pointer;
   box-shadow: 2px 2px 0px #000;
@@ -197,7 +211,7 @@ body {
   text-align: center;
   width: 100%;
   box-sizing: border-box;
-  padding: 2px 0 !important;
+  padding: 2px 0;
   margin: 0;
   outline: none;
   font-family: monospace;
@@ -205,16 +219,15 @@ body {
   font-weight: bold;
 }
 
-/* Estados de foco al editar */
 #bloque-fijo .input-valor-fijo:focus {
-  background: #fff !important;
-  border: 1.5px solid #000 !important;
+  background: #fff;
+  border: 1.5px solid #000;
   box-shadow: 2px 2px 0px #d291bc;
 }
 
 #bloque-variable .input-matriz-var:focus {
-  background: #fff !important;
-  border: 1.5px solid #000 !important;
+  background: #fff;
+  border: 1.5px solid #000;
   box-shadow: 2px 2px 0px #7cd197;
 }
 
@@ -224,9 +237,9 @@ td:hover .input-matriz-var {
 }
 
 .input-fecha-columna {
-  width: 58px;
+  width: 110px;
   font-size: 9px;
-  padding: 1px;
+  padding: 1px 2px;
   border: 1.5px solid #000;
   font-weight: bold;
   text-align: center;
@@ -245,7 +258,6 @@ td:hover .input-matriz-var {
   transform: scale(1.2);
 }
 
-/* Ocultar flechas de subir/bajar número */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -269,6 +281,10 @@ input[type="number"] {
     gap: 8px;
   }
 
+  .btn-toggle-brutal.btn-volver-menu {
+    width: 100%;
+  }
+
   .cabecera-seccion {
     flex-direction: column;
     align-items: stretch;
@@ -280,7 +296,7 @@ input[type="number"] {
     text-align: center;
   }
 
-  #btnAñadirFijo {
+  #btnAñadirFijo.btn-anadir-fijo {
     width: 100%;
     text-align: center;
     padding: 10px;

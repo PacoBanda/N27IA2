@@ -8,6 +8,7 @@ import {
   parseNumericPrice
 } from "./pricesService.js";
 import {
+  isValidIsoDate,
   subscribeConceptsForPrices,
   subscribeFixedPrices,
   subscribeVariablePrices,
@@ -19,6 +20,7 @@ import {
 } from "./pricesRepository.js";
 
 let activeUid = null;
+let activeYear = String(new Date().getFullYear());
 let listaConceptos = [];
 let fixedPriceDocs = [];
 let variablePriceDocs = [];
@@ -26,6 +28,8 @@ let unsubConcepts = null;
 let unsubFixed = null;
 let unsubVariable = null;
 let listenersBound = false;
+let creandoColumnaFija = false;
+const columnasEnOperacion = new Set();
 
 function cleanupSubscriptions() {
   if (typeof unsubConcepts === "function") {
@@ -61,14 +65,18 @@ export function renderPreciosFijos() {
     const dateInput = document.createElement("input");
     dateInput.type = "date";
     dateInput.className = "input-fecha-columna";
+    dateInput.setAttribute("aria-label", `Fecha de vigor ${docItem.id}`);
     dateInput.dataset.oldId = docItem.id;
     dateInput.value = docItem.id;
+    dateInput.disabled = columnasEnOperacion.has(docItem.id);
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "btn-eliminar-columna";
+    delBtn.setAttribute("aria-label", `Eliminar columna ${docItem.id}`);
     delBtn.dataset.fecha = docItem.id;
     delBtn.textContent = "❌";
+    delBtn.disabled = columnasEnOperacion.has(docItem.id);
 
     th.append(dateInput, delBtn);
     theadRow.appendChild(th);
@@ -89,7 +97,12 @@ export function renderPreciosFijos() {
       const input = document.createElement("input");
       input.type = "number";
       input.step = "any";
+      input.min = "0";
       input.className = "input-valor-fijo";
+      input.setAttribute(
+        "aria-label",
+        `Precio fijo ${concepto.concepto || concepto.id} (${docItem.id})`
+      );
       input.dataset.id = docItem.id;
       input.dataset.concepto = concepto.id;
       input.value = String(val);
@@ -107,7 +120,7 @@ export function renderPreciosVariables() {
   if (!tbody) return;
 
   const conceptosVars = getVariableConcepts(listaConceptos);
-  const dataMatriz = buildVariableMatrix(variablePriceDocs);
+  const dataMatriz = buildVariableMatrix(variablePriceDocs, activeYear);
 
   tbody.innerHTML = "";
 
@@ -126,7 +139,12 @@ export function renderPreciosVariables() {
       const input = document.createElement("input");
       input.type = "number";
       input.step = "any";
+      input.min = "0";
       input.className = "input-matriz-var";
+      input.setAttribute(
+        "aria-label",
+        `Precio variable ${concepto.concepto || concepto.id} mes ${m} (${activeYear})`
+      );
       input.dataset.idConcepto = concepto.id;
       input.dataset.mes = monthKey;
       input.value = String(meses[monthKey] ?? 0);
@@ -147,12 +165,30 @@ async function handleChangeEvent(e) {
   try {
     if (target.classList.contains("input-fecha-columna")) {
       const oldId = target.dataset.oldId;
-      const newId = target.value;
-      if (!oldId || !newId || oldId === newId) return;
+      const newId = String(target.value || "").trim();
+      if (!oldId || oldId === newId) return;
 
-      const docOld = fixedPriceDocs.find((d) => d.id === oldId);
-      if (docOld) {
-        await renameFixedPriceColumn(activeUid, oldId, newId, docOld.data);
+      if (!isValidIsoDate(newId)) {
+        target.value = oldId;
+        await showAlert(
+          "Introduce una fecha válida con formato AAAA-MM-DD.",
+          "⚠️ FECHA NO VÁLIDA"
+        );
+        return;
+      }
+
+      if (columnasEnOperacion.has(oldId)) return;
+      columnasEnOperacion.add(oldId);
+      renderPreciosFijos();
+
+      try {
+        const docOld = fixedPriceDocs.find((d) => d.id === oldId);
+        if (docOld) {
+          await renameFixedPriceColumn(activeUid, oldId, newId, docOld.data);
+        }
+      } finally {
+        columnasEnOperacion.delete(oldId);
+        renderPreciosFijos();
       }
       return;
     }
@@ -162,6 +198,7 @@ async function handleChangeEvent(e) {
       const conceptoId = target.dataset.concepto;
       if (!dateId || !conceptoId) return;
       const numericValue = parseNumericPrice(target.value);
+      target.value = String(numericValue);
       await saveFixedPriceValue(activeUid, dateId, conceptoId, numericValue);
       return;
     }
@@ -171,7 +208,8 @@ async function handleChangeEvent(e) {
       const monthKey = target.dataset.mes;
       if (!idConcepto || !monthKey) return;
       const numericValue = parseNumericPrice(target.value);
-      const docId = `${idConcepto}_${String(new Date().getFullYear())}`;
+      target.value = String(numericValue);
+      const docId = `${idConcepto}_${activeYear}`;
       await saveVariablePriceValue(
         activeUid,
         docId,
@@ -193,9 +231,10 @@ async function handleClickEvent(e) {
   const target = e.target;
   if (!(target instanceof HTMLElement)) return;
 
-  if (target.classList.contains("btn-eliminar-columna")) {
-    const fechaId = target.dataset.fecha;
-    if (!fechaId) return;
+  const delBtn = target.closest(".btn-eliminar-columna");
+  if (delBtn instanceof HTMLButtonElement) {
+    const fechaId = delBtn.dataset.fecha;
+    if (!fechaId || columnasEnOperacion.has(fechaId)) return;
 
     const confirmed = await showConfirm(
       "¿Eliminar esta columna de precios fijos?",
@@ -203,6 +242,8 @@ async function handleClickEvent(e) {
     );
     if (!confirmed) return;
 
+    columnasEnOperacion.add(fechaId);
+    renderPreciosFijos();
     try {
       await deleteFixedPriceColumn(activeUid, fechaId);
     } catch (err) {
@@ -210,7 +251,34 @@ async function handleClickEvent(e) {
         err?.message || "No se pudo eliminar la columna de precios fijos.",
         "❌ ERROR"
       );
+    } finally {
+      columnasEnOperacion.delete(fechaId);
+      renderPreciosFijos();
     }
+  }
+}
+
+function handleToggleFixedClick() {
+  document.getElementById("bloque-fijo")?.classList.toggle("hidden");
+}
+
+async function handleAddFixedClick() {
+  if (!activeUid || creandoColumnaFija) return;
+  const btnAdd = document.getElementById("btnAñadirFijo");
+  const fechaDefault = new Date().toISOString().split("T")[0];
+
+  creandoColumnaFija = true;
+  if (btnAdd) btnAdd.disabled = true;
+  try {
+    await createFixedPriceColumn(activeUid, fechaDefault);
+  } catch (err) {
+    await showAlert(
+      err?.message || "No se pudo añadir la columna de precios fijos.",
+      "❌ ERROR"
+    );
+  } finally {
+    creandoColumnaFija = false;
+    if (btnAdd) btnAdd.disabled = false;
   }
 }
 
@@ -218,28 +286,35 @@ function bindEvents() {
   if (listenersBound) return;
   listenersBound = true;
 
-  document.getElementById("btn-toggle-fijo")?.addEventListener("click", () => {
-    document.getElementById("bloque-fijo")?.classList.toggle("hidden");
-  });
+  document
+    .getElementById("btn-toggle-fijo")
+    ?.addEventListener("click", handleToggleFixedClick);
 
-  document.getElementById("btnAñadirFijo")?.addEventListener("click", async () => {
-    if (!activeUid) return;
-    const fechaDefault = new Date().toISOString().split("T")[0];
-    try {
-      await createFixedPriceColumn(activeUid, fechaDefault);
-    } catch (err) {
-      await showAlert(
-        err?.message || "No se pudo añadir la columna de precios fijos.",
-        "❌ ERROR"
-      );
-    }
-  });
+  document
+    .getElementById("btnAñadirFijo")
+    ?.addEventListener("click", handleAddFixedClick);
 
   document.addEventListener("change", handleChangeEvent);
   document.addEventListener("click", handleClickEvent);
 }
 
-export function initPricesUI(uid) {
+function unbindEvents() {
+  if (!listenersBound) return;
+  listenersBound = false;
+
+  document
+    .getElementById("btn-toggle-fijo")
+    ?.removeEventListener("click", handleToggleFixedClick);
+
+  document
+    .getElementById("btnAñadirFijo")
+    ?.removeEventListener("click", handleAddFixedClick);
+
+  document.removeEventListener("change", handleChangeEvent);
+  document.removeEventListener("click", handleClickEvent);
+}
+
+export function initPricesUI(uid, year = null) {
   const hasPriceTables = Boolean(
     document.getElementById("tbodyPrecioFijo") ||
       document.getElementById("tbodyPrecioVariable")
@@ -250,6 +325,7 @@ export function initPricesUI(uid) {
 
   cleanupSubscriptions();
   activeUid = uid;
+  activeYear = year ? String(year) : String(new Date().getFullYear());
   bindEvents();
 
   unsubConcepts = subscribeConceptsForPrices(
@@ -297,6 +373,9 @@ export function initPricesUI(uid) {
 
   return () => {
     cleanupSubscriptions();
+    unbindEvents();
+    columnasEnOperacion.clear();
+    creandoColumnaFija = false;
     activeUid = null;
   };
 }

@@ -11,6 +11,7 @@ body {
     padding: 10px; 
     color: #000; 
     background-color: #fff;
+    width: 100%;
 }
 
 .hidden {
@@ -128,16 +129,31 @@ th {
     text-transform: uppercase;
 }
 
-/* Ajustes de columnas estrictos */
-th:nth-child(1), td:nth-child(1) { width: 50px !important; text-align: center; } 
-th:nth-child(2), td:nth-child(2) { width: auto; text-align: left; font-weight: bold; }   
-th:nth-child(3), td:nth-child(3) { width: 60px !important; text-align: center; } 
-th:nth-child(4), td:nth-child(4) { width: 80px !important; text-align: right; }  
-th:nth-child(5), td:nth-child(5) { width: 95px !important; text-align: right; font-weight: bold; }  
+/* Ajustes de columnas de tablas estándar (Devengos y Retenciones) */
+#tabla-devengos th:nth-child(1), #tabla-devengos td:nth-child(1),
+#tabla-retenciones th:nth-child(1), #tabla-retenciones td:nth-child(1) { width: 50px; text-align: center; }
 
-/* Tabla específica de Bases (Suele tener solo 2 columnas) */
-#tabla-basess th:nth-child(1), #tabla-basess td:nth-child(1) { width: auto !important; text-align: left; }
-#tabla-basess th:nth-child(2), #tabla-basess td:nth-child(2) { width: 110px !important; text-align: right; }
+#tabla-devengos th:nth-child(2), #tabla-devengos td:nth-child(2),
+#tabla-retenciones th:nth-child(2), #tabla-retenciones td:nth-child(2) { width: auto; text-align: left; font-weight: bold; }
+
+#tabla-devengos th:nth-child(3), #tabla-devengos td:nth-child(3),
+#tabla-retenciones th:nth-child(3), #tabla-retenciones td:nth-child(3) { width: 60px; text-align: center; }
+
+#tabla-devengos th:nth-child(4), #tabla-devengos td:nth-child(4),
+#tabla-retenciones th:nth-child(4), #tabla-retenciones td:nth-child(4) { width: 80px; text-align: right; }
+
+#tabla-devengos th:nth-child(5), #tabla-devengos td:nth-child(5),
+#tabla-retenciones th:nth-child(5), #tabla-retenciones td:nth-child(5) { width: 95px; text-align: right; font-weight: bold; }
+
+/* Tabla específica de Bases (2 columnas) */
+#tabla-bases th:nth-child(1), #tabla-bases td:nth-child(1) { width: auto; text-align: left; font-weight: bold; }
+#tabla-bases th:nth-child(2), #tabla-bases td:nth-child(2) { width: 110px; text-align: right; font-weight: bold; }
+
+td.no-data {
+    text-align: center !important;
+    font-weight: normal !important;
+    color: #555;
+}
 
 /* Banners / Subtítulos de bloques */
 .banner-subtitulo { 
@@ -212,10 +228,9 @@ th:nth-child(5), td:nth-child(5) { width: 95px !important; text-align: right; fo
    ========================================================================== */
 .modal-backdrop {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     background-color: rgba(0, 0, 0, 0.4); 
     display: flex;
     justify-content: center;
@@ -251,7 +266,6 @@ th:nth-child(5), td:nth-child(5) { width: 95px !important; text-align: right; fo
     color: #000;
     line-height: 1.5;
     border-bottom: 4px solid #000;
-    /* Evita que textos largos rompan la caja de diálogo */
     white-space: normal; 
     word-break: break-word;
 }
@@ -299,7 +313,6 @@ th:nth-child(5), td:nth-child(5) { width: 95px !important; text-align: right; fo
     color: #fff;
 }
 
-/* Animación de impacto pop in Brutalista */
 @keyframes popInBrutal {
     0% { transform: scale(0.9) translate(4px, 4px); }
     100% { transform: scale(1) translate(0, 0); }

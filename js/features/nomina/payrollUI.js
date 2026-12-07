@@ -299,18 +299,6 @@ async function handleClosePayroll() {
       return;
     }
 
-    const closedNow = await getClosedPayroll(uid, periodoCierre);
-    if (closedNow) {
-      await showAlert(
-        "La nómina de este periodo ya estaba cerrada. No se ha vuelto a guardar.",
-        "⚠️ NÓMINA YA CERRADA"
-      );
-      if (periodoActual === periodoCierre && activeUid === uid) {
-        await ejecutarMotorCalculo(periodoCierre);
-      }
-      return;
-    }
-
     await saveClosedPayroll(uid, periodoCierre, {
       ...snapshotCierre,
       fechaCierre: new Date().toISOString(),
@@ -321,6 +309,17 @@ async function handleClosePayroll() {
       await ejecutarMotorCalculo(periodoCierre);
     }
   } catch (err) {
+    if (err?.code === "PAYROLL_ALREADY_CLOSED") {
+      await showAlert(
+        "La nómina de este periodo ya estaba cerrada. No se ha vuelto a guardar.",
+        "⚠️ NÓMINA YA CERRADA"
+      );
+      if (periodoActual === periodoCierre && activeUid === uid) {
+        await ejecutarMotorCalculo(periodoCierre);
+      }
+      return;
+    }
+
     await showAlert(
       err?.message || "No se pudo cerrar la nómina.",
       "❌ ERROR"
@@ -359,6 +358,7 @@ export function initPayrollUI(uid) {
   }
 
   activeUid = uid;
+  periodoActual = getCurrentPeriodKey();
   cargaToken += 1;
   cargaEnCurso = false;
   cerrandoNomina = false;

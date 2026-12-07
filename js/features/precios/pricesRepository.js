@@ -4,11 +4,12 @@ import {
   collection,
   doc,
   setDoc,
-  updateDoc,
   deleteDoc,
   onSnapshot,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
+
+const DATE_ISO_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 function getColRef(uid, colName) {
   if (!uid) throw new Error("UID no válido.");
@@ -18,6 +19,10 @@ function getColRef(uid, colName) {
 function getDocRef(uid, colName, docId) {
   if (!uid || !docId) throw new Error("UID o identificador de documento no válido.");
   return doc(db, "usuarios", uid, colName, docId);
+}
+
+export function isValidIsoDate(dateStr) {
+  return DATE_ISO_PATTERN.test(String(dateStr || "").trim());
 }
 
 export function subscribeConceptsForPrices(uid, onNext, onError) {
@@ -54,6 +59,10 @@ export function subscribeVariablePrices(uid, onNext, onError) {
 }
 
 export async function createFixedPriceColumn(uid, dateStr) {
+  if (!isValidIsoDate(dateStr)) {
+    throw new Error("La fecha de entrada en vigor no es válida (AAAA-MM-DD).");
+  }
+
   const docRef = getDocRef(uid, "PreciosFijos", dateStr);
 
   await runTransaction(db, async (transaction) => {
@@ -71,6 +80,9 @@ export async function createFixedPriceColumn(uid, dateStr) {
 
 export async function renameFixedPriceColumn(uid, oldId, newId, existingData) {
   if (oldId === newId) return;
+  if (!isValidIsoDate(newId)) {
+    throw new Error("La nueva fecha de vigor no es válida (AAAA-MM-DD).");
+  }
 
   const oldRef = getDocRef(uid, "PreciosFijos", oldId);
   const newRef = getDocRef(uid, "PreciosFijos", newId);

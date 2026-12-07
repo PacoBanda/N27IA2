@@ -12,13 +12,15 @@
     <div class="calendar-header">
       <button
         type="button"
-        class="btn-toggle-brutal"
+        class="btn-toggle-brutal btn-volver-menu"
+        aria-label="Volver al menú"
+        title="Volver al menú"
         onclick="window.location.href = 'main.html'"
       >
         <img
           src="./assets/volver.png"
           alt="Volver al menú"
-          style="width: 12px; height: 10px"
+          class="icono-volver"
         />
       </button>
 
@@ -33,8 +35,7 @@
         <button
           type="button"
           id="btnAñadirFijo"
-          class="btn-toggle-brutal"
-          style="width: auto; padding: 5px 15px"
+          class="btn-toggle-brutal btn-anadir-fijo"
         >
           ➕ Añadir Fecha
         </button>
@@ -54,7 +55,6 @@
 
     <div class="seccion-precio" id="bloque-variable">
       <div class="banner-titulo variable">PRECIOS VARIABLES (CONVENIO)</div>
-      <div class="formulario-precio"></div>
       <div class="contenedor-tabla-horizontal">
         <table class="tabla-precios matriz" id="Tabla_PrecioVariable">
           <thead>
