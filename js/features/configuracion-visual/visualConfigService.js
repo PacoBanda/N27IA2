@@ -31,8 +31,12 @@ export function sanitizeVisualConfig(raw = {}) {
  */
 export function applyVisualConfigToDom(config = DEFAULT_VISUAL_CONFIG) {
     const safe = sanitizeVisualConfig(config);
-    const root = document.documentElement;
 
+    if (typeof document === "undefined" || !document.documentElement) {
+        return safe;
+    }
+
+    const root = document.documentElement;
     const primaryHover = adjustHexBrightness(safe.colorPrimario, safe.tema === "oscuro" ? 0.12 : -0.12) || safe.colorPrimario;
     const primaryContrast = getContrastingTextColor(safe.colorPrimario);
 
