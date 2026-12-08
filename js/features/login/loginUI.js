@@ -8,11 +8,18 @@ import {
 } from "./authService.js";
 import { showAlert } from "../../shared/modalDialog.js";
 
+let cleanupLoginListeners = null;
+
 /**
  * Inicializa los eventos de UI relacionados con login, registro, reenvío y logout.
  * @param {{ onLoginSuccess?: (user: import("https://www.gstatic.com/firebasejs/10.12.1/firebase-auth.js").User) => void, onLogoutSuccess?: () => void, onSubmittingChange?: (isSubmitting: boolean) => void }} callbacks
  */
 export function initLoginUI(callbacks = {}) {
+    if (typeof cleanupLoginListeners === "function") {
+        cleanupLoginListeners();
+        cleanupLoginListeners = null;
+    }
+
     const {
         onLoginSuccess = null,
         onLogoutSuccess = null,
@@ -30,12 +37,20 @@ export function initLoginUI(callbacks = {}) {
     const logoutBtn = document.getElementById("logout-btn");
 
     let isRegistering = false;
+    let isSubmitting = false;
+    let isResending = false;
 
     const setSubmitting = (value) => {
+        isSubmitting = Boolean(value);
         if (typeof onSubmittingChange === "function") {
-            onSubmittingChange(value);
+            onSubmittingChange(isSubmitting);
         }
-        if (mainBtn) mainBtn.disabled = value;
+        if (mainBtn) mainBtn.disabled = isSubmitting;
+    };
+
+    const setResending = (value) => {
+        isResending = Boolean(value);
+        if (resendBtn) resendBtn.disabled = isResending;
     };
 
     const updateModeUI = () => {
@@ -50,6 +65,12 @@ export function initLoginUI(callbacks = {}) {
                 ? "¿Ya tienes cuenta? Inicia sesión"
                 : "¿No tienes cuenta? Regístrate aquí";
         }
+        if (passwordInput) {
+            passwordInput.autocomplete = isRegistering ? "new-password" : "current-password";
+        }
+        if (resendBtn) {
+            resendBtn.classList.add("hidden");
+        }
         if (nombreInput) {
             nombreInput.classList.toggle("hidden", !isRegistering);
             nombreInput.required = isRegistering;
@@ -59,109 +80,128 @@ export function initLoginUI(callbacks = {}) {
         }
     };
 
-    if (toggleBtn) {
-        toggleBtn.addEventListener("click", () => {
-            isRegistering = !isRegistering;
-            updateModeUI();
-        });
-    }
+    const handleToggleClick = () => {
+        if (isSubmitting || isResending) return;
+        isRegistering = !isRegistering;
+        updateModeUI();
+    };
 
-    if (loginForm) {
-        loginForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            setSubmitting(true);
+    const handleFormSubmit = async (e) => {
+        e.preventDefault();
+        if (isSubmitting || isResending) return;
 
-            const email = emailInput ? emailInput.value.trim() : "";
-            const password = passwordInput ? passwordInput.value : "";
-            const nombre = nombreInput ? nombreInput.value.trim() : "";
+        setSubmitting(true);
 
-            try {
-                if (isRegistering) {
-                    await registerWithEmail({ email, password, nombre });
+        const email = emailInput ? emailInput.value.trim() : "";
+        const password = passwordInput ? passwordInput.value : "";
+        const nombre = nombreInput ? nombreInput.value.trim() : "";
 
-                    await showAlert(
-                        "¡Cuenta registrada! Se ha enviado un correo de verificación a tu email. Confírmalo para poder acceder.",
-                        "✉️ VERIFICA TU CORREO"
-                    );
+        try {
+            if (isRegistering) {
+                await registerWithEmail({ email, password, nombre });
 
-                    isRegistering = false;
-                    updateModeUI();
-                } else {
-                    const user = await loginWithEmail(email, password);
-                    const verified = await reloadAndCheckVerified(user);
+                await showAlert(
+                    "¡Cuenta registrada! Se ha enviado un correo de verificación a tu email. Confírmalo para poder acceder.",
+                    "✉️ VERIFICA TU CORREO"
+                );
 
-                    if (!verified) {
-                        if (resendBtn) {
-                            resendBtn.classList.remove("hidden");
-                        }
+                isRegistering = false;
+                updateModeUI();
+            } else {
+                const user = await loginWithEmail(email, password);
+                const verified = await reloadAndCheckVerified(user);
 
-                        await logoutUser();
-
-                        await showAlert(
-                            "Tu correo electrónico aún no ha sido verificado. Por favor, revisa tu bandeja de entrada o spam.",
-                            "🚫 ACCESO DENEGADO"
-                        );
-                        return;
+                if (!verified) {
+                    if (resendBtn) {
+                        resendBtn.classList.remove("hidden");
                     }
 
-                    if (typeof onLoginSuccess === "function") {
-                        onLoginSuccess(user);
-                    }
-                }
-            } catch (err) {
-                await showAlert(err?.message || "Error inesperado de acceso.", "❌ ERROR DE ACCESO");
-            } finally {
-                setSubmitting(false);
-            }
-        });
-    }
+                    await logoutUser();
 
-    if (resendBtn) {
-        resendBtn.addEventListener("click", async () => {
-            const email = emailInput ? emailInput.value.trim() : "";
-            const password = passwordInput ? passwordInput.value : "";
-
-            if (!email || !password) {
-                await showAlert(
-                    "Introduce tu correo y contraseña en el formulario para reenviar el enlace de verificación.",
-                    "⚠️ DATOS INCOMPLETOS"
-                );
-                return;
-            }
-
-            try {
-                const { alreadyVerified } = await resendVerificationEmail(email, password);
-
-                if (alreadyVerified) {
                     await showAlert(
-                        "Tu correo ya está verificado. Puedes iniciar sesión normalmente.",
-                        "✅ CORREO VERIFICADO"
+                        "Tu correo electrónico aún no ha sido verificado. Por favor, revisa tu bandeja de entrada o spam.",
+                        "🚫 ACCESO DENEGADO"
                     );
-                } else {
-                    await showAlert(
-                        "Se ha reenviado el enlace de verificación a tu correo.",
-                        "✉️ CORREO REENVIADO"
-                    );
+                    return;
                 }
-            } catch (err) {
+
+                if (resendBtn) {
+                    resendBtn.classList.add("hidden");
+                }
+
+                if (typeof onLoginSuccess === "function") {
+                    onLoginSuccess(user);
+                }
+            }
+        } catch (err) {
+            await showAlert(err?.message || "Error inesperado de acceso.", "❌ ERROR DE ACCESO");
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const handleResendClick = async () => {
+        if (isSubmitting || isResending) return;
+
+        const email = emailInput ? emailInput.value.trim() : "";
+        const password = passwordInput ? passwordInput.value : "";
+
+        if (!email || !password) {
+            await showAlert(
+                "Introduce tu correo y contraseña en el formulario para reenviar el enlace de verificación.",
+                "⚠️ DATOS INCOMPLETOS"
+            );
+            return;
+        }
+
+        setResending(true);
+        try {
+            const { alreadyVerified } = await resendVerificationEmail(email, password);
+
+            if (alreadyVerified) {
+                if (resendBtn) resendBtn.classList.add("hidden");
                 await showAlert(
-                    err?.message || "No se pudo reenviar el correo.",
-                    "❌ ERROR AL REENVIAR"
+                    "Tu correo ya está verificado. Puedes iniciar sesión normalmente.",
+                    "✅ CORREO VERIFICADO"
+                );
+            } else {
+                await showAlert(
+                    "Se ha reenviado el enlace de verificación a tu correo.",
+                    "✉️ CORREO REENVIADO"
                 );
             }
-        });
-    }
+        } catch (err) {
+            await showAlert(
+                err?.message || "No se pudo reenviar el correo.",
+                "❌ ERROR AL REENVIAR"
+            );
+        } finally {
+            setResending(false);
+        }
+    };
 
-    if (logoutBtn) {
-        logoutBtn.addEventListener("click", async () => {
-            try {
-                await logoutUser();
-                if (typeof onLogoutSuccess === "function") {
-                    onLogoutSuccess();
-                }
-            } catch (err) {
-                await showAlert(err?.message || "Error al cerrar sesión.", "❌ ERROR");
+    const handleLogoutClick = async () => {
+        try {
+            await logoutUser();
+            if (typeof onLogoutSuccess === "function") {
+                onLogoutSuccess();
             }
-        });
-    }
+        } catch (err) {
+            await showAlert(err?.message || "Error al cerrar sesión.", "❌ ERROR");
+        }
+    };
+
+    toggleBtn?.addEventListener("click", handleToggleClick);
+    loginForm?.addEventListener("submit", handleFormSubmit);
+    resendBtn?.addEventListener("click", handleResendClick);
+    logoutBtn?.addEventListener("click", handleLogoutClick);
+
+    cleanupLoginListeners = () => {
+        toggleBtn?.removeEventListener("click", handleToggleClick);
+        loginForm?.removeEventListener("submit", handleFormSubmit);
+        resendBtn?.removeEventListener("click", handleResendClick);
+        logoutBtn?.removeEventListener("click", handleLogoutClick);
+    };
+
+    return cleanupLoginListeners;
 }

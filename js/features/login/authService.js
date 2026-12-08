@@ -42,14 +42,17 @@ export async function registerWithEmail({ email, password, nombre = "" }) {
     const credential = await createUserWithEmailAndPassword(auth, email, password);
     const user = credential.user;
 
-    await setDoc(doc(db, "usuarios", user.uid), {
-        nombre: nombre.trim() || "Usuario sin nombre",
-        email: user.email,
-        creadoEn: serverTimestamp()
-    });
+    try {
+        await setDoc(doc(db, "usuarios", user.uid), {
+            nombre: String(nombre || "").trim() || "Usuario sin nombre",
+            email: user.email || email,
+            creadoEn: serverTimestamp()
+        });
 
-    await sendEmailVerification(user);
-    await signOut(auth);
+        await sendEmailVerification(user);
+    } finally {
+        await signOut(auth).catch(() => {});
+    }
 
     return user;
 }
@@ -61,15 +64,18 @@ export async function resendVerificationEmail(email, password) {
     const credential = await signInWithEmailAndPassword(auth, email, password);
     const user = credential.user;
 
-    await user.reload();
-    const alreadyVerified = Boolean(auth.currentUser?.emailVerified);
+    try {
+        await user.reload();
+        const alreadyVerified = Boolean(auth.currentUser?.emailVerified);
 
-    if (!alreadyVerified) {
-        await sendEmailVerification(user);
+        if (!alreadyVerified) {
+            await sendEmailVerification(user);
+        }
+
+        return { alreadyVerified };
+    } finally {
+        await signOut(auth).catch(() => {});
     }
-
-    await signOut(auth);
-    return { alreadyVerified };
 }
 
 /**
