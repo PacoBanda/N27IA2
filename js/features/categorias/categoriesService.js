@@ -1,4 +1,11 @@
 // js/features/categorias/categoriesService.js
+// Qué hace este archivo: las acciones sobre las categorías con sus
+// reglas: crear sin duplicar, añadir y editar opciones, piezas de
+// fórmula y crear los documentos del sistema que falten. Los datos
+// puros viven en categoriasDatos.js y la puerta sencilla a Firestore
+// en categoriesRepository.js. Aquí se coordina con transacciones
+// para que dos guardados a la vez no se pisen.
+
 import { db } from "../../core/firebase-init.js";
 import {
   collection,
@@ -7,10 +14,21 @@ import {
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
 import { state, setState } from "../../core/state.js";
-import { normalizeHex, getContrastingTextColor } from "../../shared/color.js";
+import { normalizeHex } from "../../shared/color.js";
 import {
   CATEGORY_IDS,
-  DEFAULT_SYSTEM_DOCS,
+  slugifyName,
+  normalizarHoras,
+  validarNombreCategoria,
+  comprobarNombreNoReservado,
+  hayCategoriaDuplicada,
+  isSystemFixedCategory,
+  hasDuplicateOptionName,
+  buildOptionPayload,
+  buildFormulaPiece,
+  processCategoriesSnapshot
+} from "./categoriasDatos.js";
+import {
   subscribeCategoriesCollection,
   ensureSystemCategoryDoc,
   deleteCategoryDocument,
@@ -18,60 +36,43 @@ import {
   removeCategoryOption
 } from "./categoriesRepository.js";
 
+// Se reexporta lo que la pantalla ya pedía a este archivo, para que
+// por fuera nada cambie aunque por dentro esté ordenado.
 export { CATEGORY_IDS };
+export {
+  slugifyName,
+  getOptionTextColor,
+  isSystemFixedCategory,
+  isDynamicCountCategory,
+  hasDuplicateOptionName,
+  buildOptionPayload,
+  buildFormulaPiece,
+  processCategoriesSnapshot
+} from "./categoriasDatos.js";
 
-const RESERVED_COUNT_CATEGORY_IDS = new Set([
-  CATEGORY_IDS.CONTAR_SISTEMA,
-  CATEGORY_IDS.CONTAR_TURNOS,
-  CATEGORY_IDS.CONTAR_TIPODIA,
-  "C_predefinida"
-]);
+// Candados para no crear dos veces lo mismo si el usuario toca dos
+// veces seguidas mientras un guardado va en camino.
+const creacionesEnCurso = new Set();
+const opcionesGuardandose = new Set();
+const sistemasIntentados = new Set();
 
-const RESERVED_CATEGORY_SLUGS = new Set([
-  "sistema",
-  "predefinida",
-  "turnos",
-  "tipodia",
-  "lista_sistema",
-  "lista_turnos",
-  "lista_tipodia",
-  "complementos_de_cantidad"
-]);
-
-const pendingCategoryCreations = new Set();
-const pendingOptionSaves = new Set();
-const attemptedSystemDocCreations = new Set();
-
-function resolveUid(explicitUid) {
+/**
+ * Qué hace: decide qué usuario manda: el que se pasa o el de la sesión.
+ * Recibe: el usuario explícito, si lo hay.
+ * Devuelve: el identificador del usuario, o null si no hay sesión.
+ */
+function resolverUid(explicitUid) {
   return explicitUid || state.usuarioActual?.uid || null;
 }
 
-export function slugifyName(name = "") {
-  return String(name)
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_|_$/g, "");
-}
-
-function normalizeComparableLabel(label = "") {
-  return String(label)
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function normalizeNonNegativeHours(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num) || num < 0) return 0;
-  return Math.round(num * 100) / 100;
-}
-
-function getKnownCategoryEntries(kind = "count") {
+/**
+ * Qué hace: da las categorías ya conocidas de un tipo, según el
+ *           estado guardado, para comprobar duplicados sin esperar
+ *           a Firestore.
+ * Recibe: el tipo, «count» para contar o «formula» para fórmulas.
+ * Devuelve: la lista de categorías conocidas de ese tipo.
+ */
+function categoriasConocidas(kind = "count") {
   const config = state.categoriesConfig;
   if (!config || Array.isArray(config)) return [];
 
@@ -85,72 +86,56 @@ function getKnownCategoryEntries(kind = "count") {
   ];
 }
 
-function getCategoriesCollectionRef(uid) {
+/**
+ * Qué hace: localiza la colección de categorías de un usuario.
+ * Recibe: el usuario.
+ * Devuelve: la referencia a la colección.
+ */
+function referenciaColeccion(uid) {
   return collection(db, "usuarios", uid, "categorias");
 }
 
-function getCategoryDocRef(uid, categoriaId) {
+/**
+ * Qué hace: localiza el documento de una categoría concreta.
+ * Recibe: el usuario y la categoría.
+ * Devuelve: la referencia al documento.
+ */
+function referenciaCategoria(uid, categoriaId) {
   return doc(db, "usuarios", uid, "categorias", categoriaId);
 }
 
-function getCategoryOptionsFromDoc(snap) {
+/**
+ * Qué hace: saca las opciones guardadas en un documento.
+ * Recibe: la foto del documento.
+ * Devuelve: sus opciones, o lista vacía si no hay.
+ */
+function opcionesDelDocumento(snap) {
   return snap.exists() && Array.isArray(snap.data().opciones)
     ? snap.data().opciones
     : [];
 }
 
-function validateCategoryName(name) {
-  const cleanName = String(name || "").trim();
-  if (!cleanName) {
-    throw new Error("El nombre de la categoría es obligatorio.");
-  }
-
-  const slug = slugifyName(cleanName);
-  if (!slug) {
-    throw new Error("El nombre debe contener al menos una letra o número.");
-  }
-
-  return { cleanName, slug };
-}
-
-function assertCountCategorySlugAllowed(slug) {
-  const docId = `C_${slug}`;
-  if (RESERVED_COUNT_CATEGORY_IDS.has(docId) || RESERVED_CATEGORY_SLUGS.has(slug)) {
-    throw new Error("Ese nombre está reservado para una categoría del sistema.");
-  }
-}
-
-function hasDuplicateCategoryInEntries(entries, { docId, slug, cleanName }) {
-  const normalizedSlug = slugifyName(slug);
-  const normalizedLabel = normalizeComparableLabel(cleanName);
-
-  return (entries || []).some((entry) => {
-    const existingId = String(entry?.id || "");
-    const existingName = String(entry?.data?.nombre || "");
-    const existingSlug = slugifyName(existingName);
-    const existingLabel = normalizeComparableLabel(existingName);
-
-    return (
-      existingId === docId ||
-      (normalizedSlug && existingSlug === normalizedSlug) ||
-      (normalizedLabel && existingLabel === normalizedLabel)
-    );
-  });
-}
-
-function assertCategoryNameAvailable({ docId, slug, cleanName, kind }) {
-  const entries = getKnownCategoryEntries(kind);
-  if (hasDuplicateCategoryInEntries(entries, { docId, slug, cleanName })) {
+/**
+ * Qué hace: impide usar un nombre que ya tiene otra categoría
+ *           conocida del mismo tipo.
+ * Recibe: la candidata con su identificador, nombre y tipo.
+ * Devuelve: nada; si está repetido, da error.
+ */
+function comprobarNombreLibre({ docId, slug, cleanName, kind }) {
+  const entries = categoriasConocidas(kind);
+  if (hayCategoriaDuplicada(entries, { docId, slug, cleanName })) {
     throw new Error("Ya existe una categoría con ese nombre.");
   }
 }
 
-async function createCategoryDocIfAbsent(uid, docId, payload, kind) {
-  const docRef = getCategoryDocRef(uid, docId);
-  const colRef = getCategoriesCollectionRef(uid);
-
-  // Obtenemos los documentos actuales fuera/antes de la transacción para validar colisiones de nombre/slug
-  const currentDocsSnap = await getDocs(colRef);
+/**
+ * Qué hace: trae de Firestore las categorías del mismo tipo, para
+ *           comprobar duplicados con datos frescos antes de crear.
+ * Recibe: el usuario y el tipo.
+ * Devuelve: las categorías existentes de ese tipo.
+ */
+async function categoriasExistentes(uid, kind) {
+  const currentDocsSnap = await getDocs(referenciaColeccion(uid));
   const candidateEntries = [];
   currentDocsSnap.forEach((snapDoc) => {
     const id = snapDoc.id;
@@ -159,9 +144,21 @@ async function createCategoryDocIfAbsent(uid, docId, payload, kind) {
       candidateEntries.push({ id, data: snapDoc.data() });
     }
   });
+  return candidateEntries;
+}
+
+/**
+ * Qué hace: crea una categoría solo si no existe ya otra con ese
+ *           nombre o identificador. La comprobación final va en
+ *           transacción, para que nadie se cuele entre medias.
+ * Recibe: el usuario, el identificador, el contenido y el tipo.
+ * Devuelve: una promesa que termina al crear. Si ya existía, da error.
+ */
+async function crearCategoriaSiNoExiste(uid, docId, payload, kind) {
+  const candidateEntries = await categoriasExistentes(uid, kind);
 
   if (
-    hasDuplicateCategoryInEntries(candidateEntries, {
+    hayCategoriaDuplicada(candidateEntries, {
       docId,
       slug: payload.nombre,
       cleanName: payload.nombre
@@ -170,6 +167,7 @@ async function createCategoryDocIfAbsent(uid, docId, payload, kind) {
     throw new Error("Ya existe una categoría con ese nombre.");
   }
 
+  const docRef = referenciaCategoria(uid, docId);
   await runTransaction(db, async (transaction) => {
     const snap = await transaction.get(docRef);
     if (snap.exists()) {
@@ -179,229 +177,77 @@ async function createCategoryDocIfAbsent(uid, docId, payload, kind) {
   });
 }
 
-function buildUniqueOptionId(categoryId, baseSlug, existingOptions = []) {
-  const baseId = `${categoryId}_E_${baseSlug}`;
-  const usedIds = new Set(
-    (Array.isArray(existingOptions) ? existingOptions : [])
-      .map((option) => String(option?.id || ""))
-      .filter(Boolean)
-  );
-
-  let candidate = baseId;
-  let counter = 2;
-  while (usedIds.has(candidate)) {
-    candidate = `${baseId}_${counter}`;
-    counter += 1;
+/**
+ * Qué hace: crea una categoría o fórmula con su candado, para que un
+ *           doble toque no la cree dos veces.
+ * Recibe: el usuario, el identificador, el contenido y el tipo.
+ * Devuelve: true al crearla. Si ya se estaba creando, da error.
+ */
+async function crearConCandado(uid, docId, payload, kind) {
+  if (creacionesEnCurso.has(docId)) {
+    throw new Error("Ya se está creando una categoría con ese nombre.");
   }
-  return candidate;
+
+  creacionesEnCurso.add(docId);
+  try {
+    await crearCategoriaSiNoExiste(uid, docId, payload, kind);
+    return true;
+  } finally {
+    creacionesEnCurso.delete(docId);
+  }
 }
 
-export function getOptionTextColor(colorHex) {
-  const normalized = normalizeHex(colorHex) || "#a3e635";
-  return getContrastingTextColor(normalized);
-}
-
-export function isSystemFixedCategory(id) {
-  return (
-    id === CATEGORY_IDS.CONTAR_SISTEMA ||
-    id === CATEGORY_IDS.CONTAR_TURNOS ||
-    id === CATEGORY_IDS.CONTAR_TIPODIA ||
-    id === CATEGORY_IDS.SUMAR_FIJA
-  );
-}
-
-export function isDynamicCountCategory(id) {
-  return typeof id === "string" && id.startsWith("C_") && !isSystemFixedCategory(id);
-}
-
-export function hasDuplicateOptionName(options = [], candidateName, excludeOptionId = null) {
-  const target = String(candidateName || "").trim().toLowerCase();
-  if (!target) return false;
-
-  return options.some((opt) => {
-    if (excludeOptionId && opt.id === excludeOptionId) return false;
-    return String(opt.valor || "").trim().toLowerCase() === target;
-  });
-}
-
-export function buildOptionPayload({
-  categoryId,
-  name,
-  color,
-  horaInicio = "00:00",
-  horaFin = "00:00",
-  totalHoras = 0,
-  existingOptions = []
-}) {
-  const cleanCategoryId = String(categoryId || "").trim();
-  if (!cleanCategoryId) {
-    throw new Error("La categoría del elemento no es válida.");
-  }
-
-  const cleanName = String(name || "").trim();
-  if (!cleanName) {
-    throw new Error("El nombre del elemento es obligatorio.");
-  }
-
-  const baseSlug = slugifyName(cleanName);
-  if (!baseSlug) {
-    throw new Error("El nombre del elemento debe contener letras o números.");
-  }
-
-  const normalizedColor = normalizeHex(color) || "#a3e635";
-
-  const option = {
-    id: buildUniqueOptionId(cleanCategoryId, baseSlug, existingOptions),
-    valor: cleanName,
-    color: normalizedColor
-  };
-
-  if (cleanCategoryId === CATEGORY_IDS.CONTAR_TURNOS) {
-    option.horaInicio = horaInicio || "00:00";
-    option.horaFin = horaFin || "00:00";
-    option.totalHoras = normalizeNonNegativeHours(totalHoras);
-  }
-
-  return option;
-}
-
-export function buildFormulaPiece({ signo, esNumeroFijo, valorFijo, variableId }) {
-  const validSigns = ["+", "-", "*", "/"];
-  if (!validSigns.includes(signo)) {
-    throw new Error("Operador matemático no válido.");
-  }
-
-  if (esNumeroFijo) {
-    const num = Number(valorFijo);
-    if (!Number.isFinite(num)) {
-      return null;
-    }
-    return {
-      signo,
-      esNumeroFijo: true,
-      valorFijo: num
-    };
-  }
-
-  if (!variableId) {
-    return null;
-  }
-
-  return {
-    signo,
-    esNumeroFijo: false,
-    variableId
-  };
-}
-
-export function processCategoriesSnapshot(snapshot) {
-  let existeTarjetaSumar = false;
-  let existeContarSistema = false;
-  let existeContarTurnos = false;
-  let existeContarTipoDia = false;
-
-  let dataTarjetaCantidad = null;
-  const docsContar = [];
-  const docsFormulas = [];
-  const opcionesDisponiblesParaFormulas = [];
-
-  snapshot.forEach((subDoc) => {
-    const id = subDoc.id;
-    const data = subDoc.data();
-    if (!data) return;
-
-    const idLower = id.toLowerCase();
-    const esTarjetaSistemaGenerica =
-      idLower === "sistema" ||
-      idLower === "c_sistema" ||
-      idLower === "predefinida" ||
-      idLower === "c_predefinida";
-
-    if (id === CATEGORY_IDS.SUMAR_FIJA) {
-      existeTarjetaSumar = true;
-      dataTarjetaCantidad = { id, data };
-      (data.opciones || []).forEach((o) => {
-        opcionesDisponiblesParaFormulas.push({
-          id: o.id,
-          nombre: `Cantidad → ${o.valor}`
-        });
-      });
-    } else if (id.startsWith("C_") || esTarjetaSistemaGenerica) {
-      if (id === CATEGORY_IDS.CONTAR_SISTEMA) existeContarSistema = true;
-      if (id === CATEGORY_IDS.CONTAR_TURNOS) existeContarTurnos = true;
-      if (id === CATEGORY_IDS.CONTAR_TIPODIA) existeContarTipoDia = true;
-
-      docsContar.push({ id, data });
-      (data.opciones || []).forEach((o) => {
-        opcionesDisponiblesParaFormulas.push({
-          id: o.id,
-          nombre: `${data.nombre} → ${o.valor}`
-        });
-      });
-    } else if (id.startsWith("F_")) {
-      docsFormulas.push({ id, data });
+/**
+ * Qué hace: olvida los intentos de crear documentos del sistema que
+ *           ya existen, para poder reintentar si un día faltan.
+ * Recibe: el usuario y la foto de la colección.
+ * Devuelve: nada.
+ */
+function limpiarIntentosSistema(uid, snapshot) {
+  const existingIds = new Set();
+  snapshot.forEach((d) => existingIds.add(d.id));
+  Array.from(sistemasIntentados).forEach((key) => {
+    if (key.startsWith(`${uid}::`)) {
+      const docId = key.split("::")[1];
+      if (existingIds.has(docId)) {
+        sistemasIntentados.delete(key);
+      }
     }
   });
-
-  const missingSystemDocs = [];
-  if (!existeTarjetaSumar) {
-    missingSystemDocs.push({
-      id: CATEGORY_IDS.SUMAR_FIJA,
-      payload: DEFAULT_SYSTEM_DOCS[CATEGORY_IDS.SUMAR_FIJA]
-    });
-  }
-  if (!existeContarSistema) {
-    missingSystemDocs.push({
-      id: CATEGORY_IDS.CONTAR_SISTEMA,
-      payload: DEFAULT_SYSTEM_DOCS[CATEGORY_IDS.CONTAR_SISTEMA]
-    });
-  }
-  if (!existeContarTurnos) {
-    missingSystemDocs.push({
-      id: CATEGORY_IDS.CONTAR_TURNOS,
-      payload: DEFAULT_SYSTEM_DOCS[CATEGORY_IDS.CONTAR_TURNOS]
-    });
-  }
-  if (!existeContarTipoDia) {
-    missingSystemDocs.push({
-      id: CATEGORY_IDS.CONTAR_TIPODIA,
-      payload: DEFAULT_SYSTEM_DOCS[CATEGORY_IDS.CONTAR_TIPODIA]
-    });
-  }
-
-  const priorities = {
-    [CATEGORY_IDS.CONTAR_SISTEMA]: 1,
-    [CATEGORY_IDS.CONTAR_TURNOS]: 2,
-    [CATEGORY_IDS.CONTAR_TIPODIA]: 3
-  };
-
-  docsContar.sort((a, b) => {
-    const prioA = priorities[a.id] || 99;
-    const prioB = priorities[b.id] || 99;
-    if (prioA !== prioB) return prioA - prioB;
-    return (a.data.nombre || "").localeCompare(b.data.nombre || "");
-  });
-
-  docsFormulas.sort((a, b) =>
-    (a.data.nombre || "").localeCompare(b.data.nombre || "")
-  );
-
-  const docsContarVisibles = docsContar.filter(
-    (docItem) => docItem.id !== CATEGORY_IDS.CONTAR_SISTEMA
-  );
-
-  return {
-    missingSystemDocs,
-    dataTarjetaCantidad,
-    docsContar,
-    docsContarVisibles,
-    docsFormulas,
-    opcionesDisponiblesParaFormulas
-  };
 }
 
+/**
+ * Qué hace: crea los documentos del sistema que falten en la cuenta,
+ *           una sola vez cada uno aunque la escucha se repita.
+ * Recibe: el usuario y los documentos que faltan.
+ * Devuelve: true si se creó alguno, para esperar a la siguiente foto.
+ */
+async function crearSistemasQueFaltan(uid, missingSystemDocs) {
+  const docsToCreateNow = missingSystemDocs.filter(
+    (missing) => !sistemasIntentados.has(`${uid}::${missing.id}`)
+  );
+
+  for (const missing of docsToCreateNow) {
+    sistemasIntentados.add(`${uid}::${missing.id}`);
+    try {
+      await ensureSystemCategoryDoc(uid, missing.id, missing.payload);
+    } catch (err) {
+      console.warn(`No se pudo inicializar documento del sistema ${missing.id}:`, err);
+    }
+  }
+
+  return docsToCreateNow.length > 0;
+}
+
+/**
+ * Qué hace: escucha las categorías, crea los documentos del sistema
+ *           que falten en una cuenta nueva y entrega el modelo listo
+ *           para pintar, guardándolo también en el estado global.
+ * Recibe: qué hacer con el modelo, qué hacer si falla y el usuario.
+ * Devuelve: la función para dejar de escuchar.
+ */
 export function watchCategories(onModelChange, onError, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) return () => {};
 
   return subscribeCategoriesCollection(
@@ -409,33 +255,9 @@ export function watchCategories(onModelChange, onError, explicitUid = null) {
     async (snapshot) => {
       try {
         const model = processCategoriesSnapshot(snapshot);
+        limpiarIntentosSistema(uid, snapshot);
 
-        // Limpiar del registro de intentos los IDs que ya existen en el snapshot
-        const existingIds = new Set();
-        snapshot.forEach((d) => existingIds.add(d.id));
-        Array.from(attemptedSystemDocCreations).forEach((key) => {
-          if (key.startsWith(`${uid}::`)) {
-            const docId = key.split("::")[1];
-            if (existingIds.has(docId)) {
-              attemptedSystemDocCreations.delete(key);
-            }
-          }
-        });
-
-        const docsToCreateNow = model.missingSystemDocs.filter(
-          (missing) => !attemptedSystemDocCreations.has(`${uid}::${missing.id}`)
-        );
-
-        if (docsToCreateNow.length > 0) {
-          for (const missing of docsToCreateNow) {
-            const attemptKey = `${uid}::${missing.id}`;
-            attemptedSystemDocCreations.add(attemptKey);
-            try {
-              await ensureSystemCategoryDoc(uid, missing.id, missing.payload);
-            } catch (err) {
-              console.warn(`No se pudo inicializar documento del sistema ${missing.id}:`, err);
-            }
-          }
+        if (await crearSistemasQueFaltan(uid, model.missingSystemDocs)) {
           return;
         }
 
@@ -457,104 +279,106 @@ export function watchCategories(onModelChange, onError, explicitUid = null) {
   );
 }
 
+/**
+ * Qué hace: crea una categoría de contar nueva, sin opciones y de
+ *           selección única, comprobando nombre y duplicados.
+ * Recibe: el nombre y el usuario si se pasa.
+ * Devuelve: true al crearla.
+ */
 export async function createCountCategory(name, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
 
-  const { cleanName, slug } = validateCategoryName(name);
-  assertCountCategorySlugAllowed(slug);
+  const { cleanName, slug } = validarNombreCategoria(name);
+  comprobarNombreNoReservado(slug);
 
   const docId = `C_${slug}`;
-  assertCategoryNameAvailable({ docId, slug, cleanName, kind: "count" });
+  comprobarNombreLibre({ docId, slug, cleanName, kind: "count" });
 
-  if (pendingCategoryCreations.has(docId)) {
-    throw new Error("Ya se está creando una categoría con ese nombre.");
-  }
-
-  pendingCategoryCreations.add(docId);
-  try {
-    await createCategoryDocIfAbsent(
-      uid,
-      docId,
-      {
-        nombre: cleanName,
-        seleccionMultiple: false,
-        opciones: []
-      },
-      "count"
-    );
-    return true;
-  } finally {
-    pendingCategoryCreations.delete(docId);
-  }
+  return crearConCandado(
+    uid,
+    docId,
+    { nombre: cleanName, seleccionMultiple: false, opciones: [] },
+    "count"
+  );
 }
 
+/**
+ * Qué hace: crea una fórmula nueva sin piezas, comprobando nombre y
+ *           duplicados entre las fórmulas.
+ * Recibe: el nombre y el usuario si se pasa.
+ * Devuelve: true al crearla.
+ */
 export async function createFormulaCategory(name, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
 
-  const { cleanName, slug } = validateCategoryName(name);
+  const { cleanName, slug } = validarNombreCategoria(name);
 
   const docId = `F_E_${slug}`;
-  assertCategoryNameAvailable({ docId, slug, cleanName, kind: "formula" });
+  comprobarNombreLibre({ docId, slug, cleanName, kind: "formula" });
 
-  if (pendingCategoryCreations.has(docId)) {
-    throw new Error("Ya se está creando una categoría con ese nombre.");
-  }
-
-  pendingCategoryCreations.add(docId);
-  try {
-    await createCategoryDocIfAbsent(
-      uid,
-      docId,
-      {
-        nombre: cleanName,
-        componentes: []
-      },
-      "formula"
-    );
-    return true;
-  } finally {
-    pendingCategoryCreations.delete(docId);
-  }
+  return crearConCandado(
+    uid,
+    docId,
+    { nombre: cleanName, componentes: [] },
+    "formula"
+  );
 }
 
+/**
+ * Qué hace: elimina una categoría o fórmula, nunca una del sistema.
+ * Recibe: la categoría y el usuario si se pasa.
+ * Devuelve: una promesa que termina al borrar.
+ */
 export async function deleteCategoryById(categoriaId, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
-  if (isSystemFixedCategory(categoriaId) || RESERVED_COUNT_CATEGORY_IDS.has(categoriaId)) {
+  if (isSystemFixedCategory(categoriaId) || categoriaId === "C_predefinida") {
     throw new Error("No se puede eliminar una categoría del sistema.");
   }
   await deleteCategoryDocument(uid, categoriaId);
 }
 
+/**
+ * Qué hace: guarda si en una categoría se pueden elegir varias
+ *           opciones a la vez.
+ * Recibe: la categoría, si es múltiple y el usuario si se pasa.
+ * Devuelve: una promesa que termina al guardar.
+ */
 export async function toggleCategoryMultiple(categoriaId, checked, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
   await updateCategoryMultipleSelection(uid, categoriaId, checked);
 }
 
+/**
+ * Qué hace: añade una opción a una categoría en transacción,
+ *           comprobando que no haya otra con el mismo nombre.
+ * Recibe: la categoría, los datos de la opción y el usuario.
+ * Devuelve: la opción creada.
+ */
 export async function addCategoryOption(categoriaId, optionInput, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
 
   const cleanName = String(optionInput?.name || "").trim();
   const saveKey = `${categoriaId}::${cleanName.toLowerCase()}`;
 
-  if (pendingOptionSaves.has(saveKey)) {
+  if (opcionesGuardandose.has(saveKey)) {
     throw new Error("Ya se está guardando ese elemento.");
   }
 
-  pendingOptionSaves.add(saveKey);
+  opcionesGuardandose.add(saveKey);
   try {
     return await runTransaction(db, async (transaction) => {
-      const docRef = getCategoryDocRef(uid, categoriaId);
+      const docRef = referenciaCategoria(uid, categoriaId);
       const snap = await transaction.get(docRef);
       if (!snap.exists()) {
         throw new Error("La categoría ya no existe.");
       }
 
-      const currentOptions = getCategoryOptionsFromDoc(snap);
+      const currentOptions = opcionesDelDocumento(snap);
       if (hasDuplicateOptionName(currentOptions, cleanName)) {
         throw new Error("Ya existe un elemento con ese nombre en esta categoría.");
       }
@@ -571,19 +395,17 @@ export async function addCategoryOption(categoriaId, optionInput, explicitUid = 
       return newOption;
     });
   } finally {
-    pendingOptionSaves.delete(saveKey);
+    opcionesGuardandose.delete(saveKey);
   }
 }
 
-export async function saveEditedCategoryOption(
-  categoriaId,
-  optionId,
-  updatedOption,
-  explicitUid = null
-) {
-  const uid = resolveUid(explicitUid);
-  if (!uid) throw new Error("Usuario no autenticado.");
-
+/**
+ * Qué hace: deja una opción editada lista para guardar: nombre
+ *           limpio, color válido y horas de turno saneadas.
+ * Recibe: la categoría, la opción y sus datos editados.
+ * Devuelve: la opción normalizada. Si el nombre no vale, da error.
+ */
+function normalizarOpcionEditada(categoriaId, optionId, updatedOption) {
   const cleanName = String(updatedOption?.valor || "").trim();
   if (!cleanName) {
     throw new Error("El nombre del elemento es obligatorio.");
@@ -600,21 +422,41 @@ export async function saveEditedCategoryOption(
   };
 
   if (categoriaId === CATEGORY_IDS.CONTAR_TURNOS && "totalHoras" in normalized) {
-    normalized.totalHoras = normalizeNonNegativeHours(normalized.totalHoras);
+    normalized.totalHoras = normalizarHoras(normalized.totalHoras);
   }
 
+  return normalized;
+}
+
+/**
+ * Qué hace: guarda una opción editada en transacción, comprobando
+ *           que sigue existiendo y que el nombre no choca con otra.
+ * Recibe: la categoría, la opción, sus datos y el usuario.
+ * Devuelve: una promesa que termina al guardar.
+ */
+export async function saveEditedCategoryOption(
+  categoriaId,
+  optionId,
+  updatedOption,
+  explicitUid = null
+) {
+  const uid = resolverUid(explicitUid);
+  if (!uid) throw new Error("Usuario no autenticado.");
+
+  const normalized = normalizarOpcionEditada(categoriaId, optionId, updatedOption);
+
   await runTransaction(db, async (transaction) => {
-    const docRef = getCategoryDocRef(uid, categoriaId);
+    const docRef = referenciaCategoria(uid, categoriaId);
     const snap = await transaction.get(docRef);
     if (!snap.exists()) {
       throw new Error("La categoría ya no existe.");
     }
 
-    const currentOptions = getCategoryOptionsFromDoc(snap);
+    const currentOptions = opcionesDelDocumento(snap);
     if (!currentOptions.some((option) => option.id === optionId)) {
       throw new Error("El elemento ya no existe en esta categoría.");
     }
-    if (hasDuplicateOptionName(currentOptions, cleanName, optionId)) {
+    if (hasDuplicateOptionName(currentOptions, normalized.valor, optionId)) {
       throw new Error("Ya existe un elemento con ese nombre en esta categoría.");
     }
 
@@ -625,43 +467,60 @@ export async function saveEditedCategoryOption(
   });
 }
 
+/**
+ * Qué hace: elimina una opción de una categoría.
+ * Recibe: la categoría, la opción y el usuario si se pasa.
+ * Devuelve: una promesa que termina al borrar.
+ */
 export async function deleteCategoryOption(categoriaId, optionId, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
   await removeCategoryOption(uid, categoriaId, optionId);
 }
 
+/**
+ * Qué hace: actualiza las piezas de una fórmula en transacción,
+ *           partiendo de las que haya guardadas en ese momento.
+ * Recibe: el usuario, la fórmula y cómo transformar sus piezas.
+ * Devuelve: una promesa que termina al guardar.
+ */
+async function actualizarPiezasFormula(uid, formulaId, transformar) {
+  await runTransaction(db, async (transaction) => {
+    const docRef = referenciaCategoria(uid, formulaId);
+    const snap = await transaction.get(docRef);
+    if (!snap.exists()) {
+      throw new Error("La fórmula ya no existe.");
+    }
+    const existing = Array.isArray(snap.data().componentes) ? snap.data().componentes : [];
+    transaction.update(docRef, { componentes: transformar(existing) });
+  });
+}
+
+/**
+ * Qué hace: añade una pieza al final de una fórmula.
+ * Recibe: la fórmula, sus piezas actuales, la pieza nueva y el usuario.
+ * Devuelve: true si se añadió, false si la pieza venía vacía.
+ */
 export async function addFormulaPiece(formulaId, _currentComponents, pieceInput, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
   const piece = buildFormulaPiece(pieceInput);
   if (!piece) return false;
 
-  await runTransaction(db, async (transaction) => {
-    const docRef = getCategoryDocRef(uid, formulaId);
-    const snap = await transaction.get(docRef);
-    if (!snap.exists()) {
-      throw new Error("La fórmula ya no existe.");
-    }
-    const existing = Array.isArray(snap.data().componentes) ? snap.data().componentes : [];
-    transaction.update(docRef, { componentes: [...existing, piece] });
-  });
-
+  await actualizarPiezasFormula(uid, formulaId, (existing) => [...existing, piece]);
   return true;
 }
 
+/**
+ * Qué hace: quita una pieza de una fórmula por su posición.
+ * Recibe: la fórmula, sus piezas actuales, la posición y el usuario.
+ * Devuelve: una promesa que termina al guardar.
+ */
 export async function removeFormulaPiece(formulaId, _currentComponents, index, explicitUid = null) {
-  const uid = resolveUid(explicitUid);
+  const uid = resolverUid(explicitUid);
   if (!uid) throw new Error("Usuario no autenticado.");
 
-  await runTransaction(db, async (transaction) => {
-    const docRef = getCategoryDocRef(uid, formulaId);
-    const snap = await transaction.get(docRef);
-    if (!snap.exists()) {
-      throw new Error("La fórmula ya no existe.");
-    }
-    const existing = Array.isArray(snap.data().componentes) ? snap.data().componentes : [];
-    const next = existing.filter((_, idx) => idx !== index);
-    transaction.update(docRef, { componentes: next });
-  });
+  await actualizarPiezasFormula(uid, formulaId, (existing) =>
+    existing.filter((_, idx) => idx !== index)
+  );
 }

@@ -1,4 +1,9 @@
 // js/features/conceptos/conceptsService.js
+// Qué hace este archivo: los datos puros de los conceptos de nómina.
+// Las opciones de clase, precio y forma de pago, las variables que
+// salen de las categorías, el orden de la lista y cómo se prepara un
+// concepto para guardarlo. No toca pantalla ni Firestore.
+
 const CLASS_ORDER = {
   Devengo: 1,
   Retencion: 2,
@@ -22,6 +27,14 @@ export const PAYMENT_PERIOD_OPTIONS = [
   { id: "Diciembre", nombre: "Diciembre" }
 ];
 
+/**
+ * Qué hace: convierte las categorías en la lista de variables que un
+ *           concepto puede usar como cantidad: cada opción es una
+ *           variable, y una categoría sin opciones cuenta ella misma
+ *           (así entran las fórmulas).
+ * Recibe: los documentos de categorías.
+ * Devuelve: las variables con su nombre y su clase de color.
+ */
 export function buildVariablesFromCategoryDocs(categoryDocs = []) {
   const variables = [];
 
@@ -47,6 +60,12 @@ export function buildVariablesFromCategoryDocs(categoryDocs = []) {
   return variables;
 }
 
+/**
+ * Qué hace: ordena los conceptos como se ven en la lista: devengos,
+ *           retenciones y bases, y dentro por código y nombre.
+ * Recibe: los conceptos.
+ * Devuelve: una lista nueva ordenada, sin tocar la original.
+ */
 export function sortConcepts(concepts = []) {
   return [...concepts].sort((a, b) => {
     const prioA = CLASS_ORDER[a.clase] || 4;
@@ -75,6 +94,12 @@ export function sortConcepts(concepts = []) {
   });
 }
 
+/**
+ * Qué hace: convierte el nombre de un concepto en identificador
+ *           seguro: minúsculas, sin acentos y con guiones bajos.
+ * Recibe: el nombre.
+ * Devuelve: el identificador.
+ */
 export function slugifyConceptName(name = "") {
   return String(name)
     .toLowerCase()
@@ -85,6 +110,12 @@ export function slugifyConceptName(name = "") {
     .replace(/^_+|_+$/g, "");
 }
 
+/**
+ * Qué hace: crea un concepto nuevo con los valores de partida del
+ *           formulario: devengo, precio variable y pago mensual.
+ * Recibe: la variable de cantidad preseleccionada.
+ * Devuelve: el concepto vacío listo para editar.
+ */
 export function createEmptyConcept(defaultVariableId = "") {
   return {
     codigo_empresa: "",
@@ -96,6 +127,12 @@ export function createEmptyConcept(defaultVariableId = "") {
   };
 }
 
+/**
+ * Qué hace: inventa un sufijo único para el identificador de un
+ *           concepto nuevo, para no pisar otro con el mismo nombre.
+ * Recibe: nada.
+ * Devuelve: el sufijo.
+ */
 function createUniqueConceptSuffix() {
   if (globalThis.crypto?.randomUUID) {
     return globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -104,6 +141,12 @@ function createUniqueConceptSuffix() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Qué hace: comprueba que un valor del formulario es uno de los
+ *           permitidos, sin importar mayúsculas.
+ * Recibe: el valor, las opciones permitidas y qué campo es.
+ * Devuelve: el valor tal como se guarda. Si no vale, da error.
+ */
 function assertAllowedValue(value, options, label) {
   const normalized = String(value || "").trim().toLowerCase();
   const match = options.find(
@@ -115,6 +158,11 @@ function assertAllowedValue(value, options, label) {
   return match.id;
 }
 
+/**
+ * Qué hace: limpia el código de empresa y comprueba su longitud.
+ * Recibe: el código escrito.
+ * Devuelve: el código limpio. Si es demasiado largo, da error.
+ */
 function normalizeCompanyCode(rawCode) {
   const cleaned = String(rawCode ?? "").trim();
   if (cleaned.length > 20) {
@@ -123,6 +171,15 @@ function normalizeCompanyCode(rawCode) {
   return cleaned;
 }
 
+/**
+ * Qué hace: deja un concepto listo para guardar: valida nombre,
+ *           código, clase, tipo de precio y forma de pago, y decide
+ *           su identificador. Los nuevos llevan sufijo único para
+ *           no sobrescribir otro con el mismo nombre.
+ * Recibe: si es nuevo o edición, el identificador si ya existía y
+ *         lo escrito en el formulario.
+ * Devuelve: el identificador y los datos a guardar.
+ */
 export function prepareConceptSave(mode, existingId, rawInput) {
   const conceptoTexto = String(rawInput?.concepto || "").trim();
   if (!conceptoTexto) {

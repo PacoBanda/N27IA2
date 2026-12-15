@@ -1,12 +1,12 @@
 // js/features/precios/pricesUI.js
+// Qué hace este archivo: coordina la pantalla de precios. Escucha
+// conceptos y precios, manda pintar las tablas y guarda cada cambio
+// al salir de la casilla, sin botón de guardar. El pintado vive en
+// preciosTabla.js, los datos puros en pricesService.js y Firestore
+// en pricesRepository.js.
+
 import { showConfirm, showAlert } from "../../shared/modalDialog.js";
-import {
-  getFixedConcepts,
-  getVariableConcepts,
-  sortFixedPriceDocs,
-  buildVariableMatrix,
-  parseNumericPrice
-} from "./pricesService.js";
+import { parseNumericPrice } from "./pricesService.js";
 import {
   isValidIsoDate,
   subscribeConceptsForPrices,
@@ -18,205 +18,154 @@ import {
   saveFixedPriceValue,
   saveVariablePriceValue
 } from "./pricesRepository.js";
+import { pintarPreciosFijos, pintarPreciosVariables } from "./preciosTabla.js";
 
-let activeUid = null;
-let activeYear = String(new Date().getFullYear());
+// Estado de la pantalla. Solo este archivo lo toca.
+let usuarioActual = null;
+let anioActivo = String(new Date().getFullYear());
 let listaConceptos = [];
-let fixedPriceDocs = [];
-let variablePriceDocs = [];
-let unsubConcepts = null;
-let unsubFixed = null;
-let unsubVariable = null;
-let listenersBound = false;
+let columnasFijas = [];
+let documentosVariables = [];
+let dejarDeEscucharConceptos = null;
+let dejarDeEscucharFijos = null;
+let dejarDeEscucharVariables = null;
+let botonesConectados = false;
 let creandoColumnaFija = false;
+
+// Columnas que se están moviendo o borrando: quedan deshabilitadas
+// hasta terminar, para no operar dos veces sobre la misma.
 const columnasEnOperacion = new Set();
 
-function cleanupSubscriptions() {
-  if (typeof unsubConcepts === "function") {
-    unsubConcepts();
-    unsubConcepts = null;
+/**
+ * Qué hace: cancela una escucha de Firestore si estaba activa.
+ * Recibe: la función de cancelación.
+ * Devuelve: null, para dejar la variable limpia.
+ */
+function cancelarEscucha(funcionCancelar) {
+  if (typeof funcionCancelar === "function") {
+    funcionCancelar();
   }
-  if (typeof unsubFixed === "function") {
-    unsubFixed();
-    unsubFixed = null;
-  }
-  if (typeof unsubVariable === "function") {
-    unsubVariable();
-    unsubVariable = null;
-  }
+  return null;
 }
 
+/**
+ * Qué hace: cancela las tres escuchas de la pantalla.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function cancelarEscuchas() {
+  dejarDeEscucharConceptos = cancelarEscucha(dejarDeEscucharConceptos);
+  dejarDeEscucharFijos = cancelarEscucha(dejarDeEscucharFijos);
+  dejarDeEscucharVariables = cancelarEscucha(dejarDeEscucharVariables);
+}
+
+/**
+ * Qué hace: repinta la tabla de precios fijos con el estado actual.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
 export function renderPreciosFijos() {
-  const tbody = document.getElementById("tbodyPrecioFijo");
-  const theadRow = document.querySelector("#Tabla_PrecioFijo thead tr");
-  if (!tbody || !theadRow) return;
-
-  const sortedDocs = sortFixedPriceDocs(fixedPriceDocs);
-  const conceptosFijos = getFixedConcepts(listaConceptos);
-
-  theadRow.innerHTML = "";
-  const thConcept = document.createElement("th");
-  thConcept.textContent = "Concepto";
-  theadRow.appendChild(thConcept);
-
-  sortedDocs.forEach((docItem) => {
-    const th = document.createElement("th");
-
-    const dateInput = document.createElement("input");
-    dateInput.type = "date";
-    dateInput.className = "input-fecha-columna";
-    dateInput.setAttribute("aria-label", `Fecha de vigor ${docItem.id}`);
-    dateInput.dataset.oldId = docItem.id;
-    dateInput.value = docItem.id;
-    dateInput.disabled = columnasEnOperacion.has(docItem.id);
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "btn-eliminar-columna";
-    delBtn.setAttribute("aria-label", `Eliminar columna ${docItem.id}`);
-    delBtn.dataset.fecha = docItem.id;
-    delBtn.textContent = "❌";
-    delBtn.disabled = columnasEnOperacion.has(docItem.id);
-
-    th.append(dateInput, delBtn);
-    theadRow.appendChild(th);
-  });
-
-  tbody.innerHTML = "";
-  conceptosFijos.forEach((concepto) => {
-    const tr = document.createElement("tr");
-
-    const tdName = document.createElement("td");
-    tdName.textContent = concepto.concepto || "";
-    tr.appendChild(tdName);
-
-    sortedDocs.forEach((docItem) => {
-      const td = document.createElement("td");
-      const val = docItem.data?.valores?.[concepto.id] ?? 0;
-
-      const input = document.createElement("input");
-      input.type = "number";
-      input.step = "any";
-      input.min = "0";
-      input.className = "input-valor-fijo";
-      input.setAttribute(
-        "aria-label",
-        `Precio fijo ${concepto.concepto || concepto.id} (${docItem.id})`
-      );
-      input.dataset.id = docItem.id;
-      input.dataset.concepto = concepto.id;
-      input.value = String(val);
-
-      td.appendChild(input);
-      tr.appendChild(td);
-    });
-
-    tbody.appendChild(tr);
-  });
+  pintarPreciosFijos(listaConceptos, columnasFijas, columnasEnOperacion);
 }
 
+/**
+ * Qué hace: repinta la tabla de precios variables con el estado actual.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
 export function renderPreciosVariables() {
-  const tbody = document.getElementById("tbodyPrecioVariable");
-  if (!tbody) return;
-
-  const conceptosVars = getVariableConcepts(listaConceptos);
-  const dataMatriz = buildVariableMatrix(variablePriceDocs, activeYear);
-
-  tbody.innerHTML = "";
-
-  conceptosVars.forEach((concepto) => {
-    const tr = document.createElement("tr");
-
-    const tdName = document.createElement("td");
-    tdName.textContent = concepto.concepto || "";
-    tr.appendChild(tdName);
-
-    const meses = dataMatriz[concepto.id] || {};
-    for (let m = 1; m <= 12; m++) {
-      const monthKey = `m${m}`;
-      const td = document.createElement("td");
-
-      const input = document.createElement("input");
-      input.type = "number";
-      input.step = "any";
-      input.min = "0";
-      input.className = "input-matriz-var";
-      input.setAttribute(
-        "aria-label",
-        `Precio variable ${concepto.concepto || concepto.id} mes ${m} (${activeYear})`
-      );
-      input.dataset.idConcepto = concepto.id;
-      input.dataset.mes = monthKey;
-      input.value = String(meses[monthKey] ?? 0);
-
-      td.appendChild(input);
-      tr.appendChild(td);
-    }
-
-    tbody.appendChild(tr);
-  });
+  pintarPreciosVariables(listaConceptos, documentosVariables, anioActivo);
 }
 
-async function handleChangeEvent(e) {
-  if (!activeUid) return;
+/**
+ * Qué hace: cambia la fecha de vigencia de una columna de precios
+ *           fijos, avisando si la fecha no vale y bloqueando la
+ *           columna mientras se mueve.
+ * Recibe: la casilla de fecha que cambió.
+ * Devuelve: una promesa que termina al mover o al avisar.
+ */
+async function cambiarFechaColumna(casillaFecha) {
+  const oldId = casillaFecha.dataset.oldId;
+  const newId = String(casillaFecha.value || "").trim();
+  if (!oldId || oldId === newId) return;
+
+  if (!isValidIsoDate(newId)) {
+    casillaFecha.value = oldId;
+    await showAlert(
+      "Introduce una fecha válida con formato AAAA-MM-DD.",
+      "⚠️ FECHA NO VÁLIDA"
+    );
+    return;
+  }
+
+  if (columnasEnOperacion.has(oldId)) return;
+  columnasEnOperacion.add(oldId);
+  renderPreciosFijos();
+
+  try {
+    const docOld = columnasFijas.find((d) => d.id === oldId);
+    if (docOld) {
+      await renameFixedPriceColumn(usuarioActual, oldId, newId, docOld.data);
+    }
+  } finally {
+    columnasEnOperacion.delete(oldId);
+    renderPreciosFijos();
+  }
+}
+
+/**
+ * Qué hace: guarda el precio fijo escrito en una casilla, limpio.
+ * Recibe: la casilla que cambió.
+ * Devuelve: una promesa que termina al guardar.
+ */
+async function guardarPrecioFijo(casilla) {
+  const dateId = casilla.dataset.id;
+  const conceptoId = casilla.dataset.concepto;
+  if (!dateId || !conceptoId) return;
+  const numericValue = parseNumericPrice(casilla.value);
+  casilla.value = String(numericValue);
+  await saveFixedPriceValue(usuarioActual, dateId, conceptoId, numericValue);
+}
+
+/**
+ * Qué hace: guarda el precio variable escrito en una casilla de mes.
+ * Recibe: la casilla que cambió.
+ * Devuelve: una promesa que termina al guardar.
+ */
+async function guardarPrecioVariable(casilla) {
+  const idConcepto = casilla.dataset.idConcepto;
+  const monthKey = casilla.dataset.mes;
+  if (!idConcepto || !monthKey) return;
+  const numericValue = parseNumericPrice(casilla.value);
+  casilla.value = String(numericValue);
+  const docId = `${idConcepto}_${anioActivo}`;
+  await saveVariablePriceValue(
+    usuarioActual,
+    docId,
+    idConcepto,
+    monthKey,
+    numericValue
+  );
+}
+
+/**
+ * Qué hace: atiende cualquier cambio en las tablas según la casilla:
+ *           fecha de columna, precio fijo o precio variable.
+ * Recibe: el evento de cambio.
+ * Devuelve: una promesa que termina al guardar o al avisar del error.
+ */
+async function alCambiarCasilla(e) {
+  if (!usuarioActual) return;
   const target = e.target;
   if (!(target instanceof HTMLElement)) return;
 
   try {
     if (target.classList.contains("input-fecha-columna")) {
-      const oldId = target.dataset.oldId;
-      const newId = String(target.value || "").trim();
-      if (!oldId || oldId === newId) return;
-
-      if (!isValidIsoDate(newId)) {
-        target.value = oldId;
-        await showAlert(
-          "Introduce una fecha válida con formato AAAA-MM-DD.",
-          "⚠️ FECHA NO VÁLIDA"
-        );
-        return;
-      }
-
-      if (columnasEnOperacion.has(oldId)) return;
-      columnasEnOperacion.add(oldId);
-      renderPreciosFijos();
-
-      try {
-        const docOld = fixedPriceDocs.find((d) => d.id === oldId);
-        if (docOld) {
-          await renameFixedPriceColumn(activeUid, oldId, newId, docOld.data);
-        }
-      } finally {
-        columnasEnOperacion.delete(oldId);
-        renderPreciosFijos();
-      }
-      return;
-    }
-
-    if (target.classList.contains("input-valor-fijo")) {
-      const dateId = target.dataset.id;
-      const conceptoId = target.dataset.concepto;
-      if (!dateId || !conceptoId) return;
-      const numericValue = parseNumericPrice(target.value);
-      target.value = String(numericValue);
-      await saveFixedPriceValue(activeUid, dateId, conceptoId, numericValue);
-      return;
-    }
-
-    if (target.classList.contains("input-matriz-var")) {
-      const idConcepto = target.dataset.idConcepto;
-      const monthKey = target.dataset.mes;
-      if (!idConcepto || !monthKey) return;
-      const numericValue = parseNumericPrice(target.value);
-      target.value = String(numericValue);
-      const docId = `${idConcepto}_${activeYear}`;
-      await saveVariablePriceValue(
-        activeUid,
-        docId,
-        idConcepto,
-        monthKey,
-        numericValue
-      );
+      await cambiarFechaColumna(target);
+    } else if (target.classList.contains("input-valor-fijo")) {
+      await guardarPrecioFijo(target);
+    } else if (target.classList.contains("input-matriz-var")) {
+      await guardarPrecioVariable(target);
     }
   } catch (err) {
     await showAlert(
@@ -226,51 +175,69 @@ async function handleChangeEvent(e) {
   }
 }
 
-async function handleClickEvent(e) {
-  if (!activeUid) return;
+/**
+ * Qué hace: atiende el botón de eliminar una columna de precios
+ *           fijos, pidiendo confirmación y bloqueándola mientras tanto.
+ * Recibe: el evento de clic.
+ * Devuelve: una promesa que termina al eliminar, cancelar o fallar.
+ */
+async function alHacerClic(e) {
+  if (!usuarioActual) return;
   const target = e.target;
   if (!(target instanceof HTMLElement)) return;
 
   const delBtn = target.closest(".btn-eliminar-columna");
-  if (delBtn instanceof HTMLButtonElement) {
-    const fechaId = delBtn.dataset.fecha;
-    if (!fechaId || columnasEnOperacion.has(fechaId)) return;
+  if (!(delBtn instanceof HTMLButtonElement)) return;
 
-    const confirmed = await showConfirm(
-      "¿Eliminar esta columna de precios fijos?",
-      "⚠️ ELIMINAR COLUMNA"
+  const fechaId = delBtn.dataset.fecha;
+  if (!fechaId || columnasEnOperacion.has(fechaId)) return;
+
+  const confirmed = await showConfirm(
+    "¿Eliminar esta columna de precios fijos?",
+    "⚠️ ELIMINAR COLUMNA"
+  );
+  if (!confirmed) return;
+
+  columnasEnOperacion.add(fechaId);
+  renderPreciosFijos();
+  try {
+    await deleteFixedPriceColumn(usuarioActual, fechaId);
+  } catch (err) {
+    await showAlert(
+      err?.message || "No se pudo eliminar la columna de precios fijos.",
+      "❌ ERROR"
     );
-    if (!confirmed) return;
-
-    columnasEnOperacion.add(fechaId);
+  } finally {
+    columnasEnOperacion.delete(fechaId);
     renderPreciosFijos();
-    try {
-      await deleteFixedPriceColumn(activeUid, fechaId);
-    } catch (err) {
-      await showAlert(
-        err?.message || "No se pudo eliminar la columna de precios fijos.",
-        "❌ ERROR"
-      );
-    } finally {
-      columnasEnOperacion.delete(fechaId);
-      renderPreciosFijos();
-    }
   }
 }
 
-function handleToggleFixedClick() {
+/**
+ * Qué hace: enseña u oculta el bloque de precios fijos.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function alternarBloqueFijo() {
   document.getElementById("bloque-fijo")?.classList.toggle("hidden");
 }
 
-async function handleAddFixedClick() {
-  if (!activeUid || creandoColumnaFija) return;
+/**
+ * Qué hace: añade una columna de precios fijos con la fecha de hoy,
+ *           que luego se puede cambiar en su casilla. Un doble toque
+ *           no crea dos columnas.
+ * Recibe: nada.
+ * Devuelve: una promesa que termina al crear o al avisar del error.
+ */
+async function anadirColumnaFija() {
+  if (!usuarioActual || creandoColumnaFija) return;
   const btnAdd = document.getElementById("btnAñadirFijo");
   const fechaDefault = new Date().toISOString().split("T")[0];
 
   creandoColumnaFija = true;
   if (btnAdd) btnAdd.disabled = true;
   try {
-    await createFixedPriceColumn(activeUid, fechaDefault);
+    await createFixedPriceColumn(usuarioActual, fechaDefault);
   } catch (err) {
     await showAlert(
       err?.message || "No se pudo añadir la columna de precios fijos.",
@@ -282,100 +249,109 @@ async function handleAddFixedClick() {
   }
 }
 
-function bindEvents() {
-  if (listenersBound) return;
-  listenersBound = true;
+/**
+ * Qué hace: conecta botones y la escucha de cambios y clics de las
+ *           tablas. Solo una vez.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function conectarEventos() {
+  if (botonesConectados) return;
+  botonesConectados = true;
 
   document
     .getElementById("btn-toggle-fijo")
-    ?.addEventListener("click", handleToggleFixedClick);
-
+    ?.addEventListener("click", alternarBloqueFijo);
   document
     .getElementById("btnAñadirFijo")
-    ?.addEventListener("click", handleAddFixedClick);
-
-  document.addEventListener("change", handleChangeEvent);
-  document.addEventListener("click", handleClickEvent);
+    ?.addEventListener("click", anadirColumnaFija);
+  document.addEventListener("change", alCambiarCasilla);
+  document.addEventListener("click", alHacerClic);
 }
 
-function unbindEvents() {
-  if (!listenersBound) return;
-  listenersBound = false;
+/**
+ * Qué hace: desconecta botones y escuchas de la pantalla al salir,
+ *           para que no sigan actuando en otras pantallas.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function desconectarEventos() {
+  if (!botonesConectados) return;
+  botonesConectados = false;
 
   document
     .getElementById("btn-toggle-fijo")
-    ?.removeEventListener("click", handleToggleFixedClick);
-
+    ?.removeEventListener("click", alternarBloqueFijo);
   document
     .getElementById("btnAñadirFijo")
-    ?.removeEventListener("click", handleAddFixedClick);
-
-  document.removeEventListener("change", handleChangeEvent);
-  document.removeEventListener("click", handleClickEvent);
+    ?.removeEventListener("click", anadirColumnaFija);
+  document.removeEventListener("change", alCambiarCasilla);
+  document.removeEventListener("click", alHacerClic);
 }
 
+/**
+ * Qué hace: avisa de un error de carga con su mensaje.
+ * Recibe: el error y el mensaje si no trae texto.
+ * Devuelve: una promesa que termina al cerrar el aviso.
+ */
+async function avisarErrorCarga(err, mensaje) {
+  await showAlert(err?.message || mensaje, "❌ ERROR");
+}
+
+/**
+ * Qué hace: pone en marcha la pantalla de precios: escucha conceptos
+ *           y precios y repinta cada tabla al cambiar sus datos.
+ * Recibe: el usuario conectado y el año a mostrar si se pasa.
+ * Devuelve: una función para apagar la pantalla al salir. Si no
+ *           estamos en ella, una función vacía.
+ */
 export function initPricesUI(uid, year = null) {
-  const hasPriceTables = Boolean(
+  const hayTablas = Boolean(
     document.getElementById("tbodyPrecioFijo") ||
       document.getElementById("tbodyPrecioVariable")
   );
-  if (!hasPriceTables || !uid) {
+  if (!hayTablas || !uid) {
     return () => {};
   }
 
-  cleanupSubscriptions();
-  activeUid = uid;
-  activeYear = year ? String(year) : String(new Date().getFullYear());
-  bindEvents();
+  cancelarEscuchas();
+  usuarioActual = uid;
+  anioActivo = year ? String(year) : String(new Date().getFullYear());
+  conectarEventos();
 
-  unsubConcepts = subscribeConceptsForPrices(
+  dejarDeEscucharConceptos = subscribeConceptsForPrices(
     uid,
     (concepts) => {
       listaConceptos = concepts;
       renderPreciosFijos();
       renderPreciosVariables();
     },
-    async (err) => {
-      await showAlert(
-        err?.message || "Error al cargar los conceptos para precios.",
-        "❌ ERROR"
-      );
-    }
+    (err) => avisarErrorCarga(err, "Error al cargar los conceptos para precios.")
   );
 
-  unsubFixed = subscribeFixedPrices(
+  dejarDeEscucharFijos = subscribeFixedPrices(
     uid,
     (docs) => {
-      fixedPriceDocs = docs;
+      columnasFijas = docs;
       renderPreciosFijos();
     },
-    async (err) => {
-      await showAlert(
-        err?.message || "Error al cargar los precios fijos.",
-        "❌ ERROR"
-      );
-    }
+    (err) => avisarErrorCarga(err, "Error al cargar los precios fijos.")
   );
 
-  unsubVariable = subscribeVariablePrices(
+  dejarDeEscucharVariables = subscribeVariablePrices(
     uid,
     (docs) => {
-      variablePriceDocs = docs;
+      documentosVariables = docs;
       renderPreciosVariables();
     },
-    async (err) => {
-      await showAlert(
-        err?.message || "Error al cargar los precios variables.",
-        "❌ ERROR"
-      );
-    }
+    (err) => avisarErrorCarga(err, "Error al cargar los precios variables.")
   );
 
   return () => {
-    cleanupSubscriptions();
-    unbindEvents();
+    cancelarEscuchas();
+    desconectarEventos();
     columnasEnOperacion.clear();
     creandoColumnaFija = false;
-    activeUid = null;
+    usuarioActual = null;
   };
 }

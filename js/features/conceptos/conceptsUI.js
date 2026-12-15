@@ -1,9 +1,12 @@
 // js/features/conceptos/conceptsUI.js
+// Qué hace este archivo: coordina la pantalla de conceptos. Escucha
+// conceptos y variables, manda pintar la lista o la fila de edición
+// y guarda o elimina. El pintado vive en conceptosTabla.js, los
+// datos puros en conceptsService.js y Firestore en
+// conceptsRepository.js.
+
 import { showConfirm, showAlert } from "../../shared/modalDialog.js";
 import {
-  CLASS_OPTIONS,
-  PRICE_TYPE_OPTIONS,
-  PAYMENT_PERIOD_OPTIONS,
   buildVariablesFromCategoryDocs,
   sortConcepts,
   createEmptyConcept,
@@ -15,137 +18,88 @@ import {
   saveConceptDoc,
   deleteConceptDoc
 } from "./conceptsRepository.js";
+import { pintarListaConceptos, pintarFilaEdicion } from "./conceptosTabla.js";
 
-let activeUid = null;
-let unsubscribeVars = null;
-let unsubscribeConcepts = null;
-let listenersBound = false;
+// Estado de la pantalla. Solo este archivo lo toca.
+let usuarioActual = null;
+let dejarDeEscucharVariables = null;
+let dejarDeEscucharConceptos = null;
+let botonesConectados = false;
 
-const viewState = {
+const estadoVista = {
   variables: [],
   conceptos: [],
   modoEdicion: null // null | "NUEVO" | id_concepto
 };
 
-function escapeHtml(value = "") {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function cleanupSubscriptions() {
-  if (typeof unsubscribeVars === "function") {
-    unsubscribeVars();
-    unsubscribeVars = null;
+/**
+ * Qué hace: cancela una escucha de Firestore si estaba activa.
+ * Recibe: la función de cancelación.
+ * Devuelve: null, para dejar la variable limpia.
+ */
+function cancelarEscucha(funcionCancelar) {
+  if (typeof funcionCancelar === "function") {
+    funcionCancelar();
   }
-  if (typeof unsubscribeConcepts === "function") {
-    unsubscribeConcepts();
-    unsubscribeConcepts = null;
-  }
+  return null;
 }
 
-function renderPillsHtml(campo, opciones, valorActual) {
-  return opciones
-    .map((op) => {
-      const activeClass = valorActual === op.id ? "active" : "";
-      const catClass = escapeHtml(op.categoria || "");
-      return `<button type="button" class="btn-pill-brutal ${activeClass} ${catClass}" data-campo="${escapeHtml(campo)}" data-val="${escapeHtml(op.id)}"></button>`;
-    })
-    .join("");
+/**
+ * Qué hace: cancela las escuchas de variables y conceptos.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function cancelarEscuchas() {
+  dejarDeEscucharVariables = cancelarEscucha(dejarDeEscucharVariables);
+  dejarDeEscucharConceptos = cancelarEscucha(dejarDeEscucharConceptos);
 }
 
-function renderEditRow(tbody, data) {
-  tbody.innerHTML = `
-    <tr class="fila-edicion-activa">
-      <td>
-        <input type="text" id="input-concepto-codigo" aria-label="Código de empresa" class="input-brutal-style" style="width: 40px;">
-      </td>
-      <td>
-        <input type="text" id="input-concepto-nombre" aria-label="Nombre del concepto" class="input-brutal-style" style="width: 100%; min-width: 150px;">
-      </td>
-      <td>
-        <div class="columna-vertical">
-          ${renderPillsHtml("clase", CLASS_OPTIONS, data.clase)}
-        </div>
-      </td>
-      <td>
-        <div class="columna-vertical">
-          ${renderPillsHtml("variable_cantidad", viewState.variables, data.variable_cantidad)}
-        </div>
-      </td>
-      <td>
-        <div class="columna-vertical">
-          ${renderPillsHtml("tipo_precio", PRICE_TYPE_OPTIONS, data.tipo_precio)}
-        </div>
-      </td>
-      <td>
-        <div class="columna-vertical">
-          ${renderPillsHtml("forma_pago", PAYMENT_PERIOD_OPTIONS, data.forma_pago)}
-        </div>
-      </td>
-      <td class="contenedor-acciones-edicion">
-        <div class="columna-vertical">
-          <button type="button" id="btn-guardar-inline" class="btn-guardar-brutal" style="width: 100%;">Save</button>
-          <button type="button" id="btn-cancelar-inline" class="btn-cancelar-brutal" style="width: 100%;">Salir</button>
-        </div>
-      </td>
-    </tr>
-  `;
-
-  const codeInput = document.getElementById("input-concepto-codigo");
-  const nameInput = document.getElementById("input-concepto-nombre");
-  if (codeInput) codeInput.value = data.codigo_empresa || "";
-  if (nameInput) nameInput.value = data.concepto || "";
-
-  const pillMap = new Map();
-  CLASS_OPTIONS.forEach((o) => pillMap.set(`clase:${o.id}`, o.nombre));
-  viewState.variables.forEach((o) =>
-    pillMap.set(`variable_cantidad:${o.id}`, o.nombre)
+/**
+ * Qué hace: lee qué pastilla está activa en un grupo de la fila de
+ *           edición.
+ * Recibe: el cuerpo de la tabla y el campo.
+ * Devuelve: el valor elegido, o texto vacío si no hay ninguno.
+ */
+function valorPastillaActiva(tbody, campo) {
+  return (
+    tbody.querySelector(`.btn-pill-brutal[data-campo="${campo}"].active`)
+      ?.dataset.val || ""
   );
-  PRICE_TYPE_OPTIONS.forEach((o) =>
-    pillMap.set(`tipo_precio:${o.id}`, o.nombre)
-  );
-  PAYMENT_PERIOD_OPTIONS.forEach((o) =>
-    pillMap.set(`forma_pago:${o.id}`, o.nombre)
-  );
-
-  tbody.querySelectorAll(".btn-pill-brutal").forEach((btn) => {
-    const key = `${btn.dataset.campo}:${btn.dataset.val}`;
-    btn.textContent = pillMap.get(key) || btn.dataset.val;
-    btn.addEventListener("click", () => {
-      const campo = btn.dataset.campo;
-      tbody
-        .querySelectorAll(`.btn-pill-brutal[data-campo="${campo}"]`)
-        .forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-    });
-  });
-
-  document
-    .getElementById("btn-guardar-inline")
-    ?.addEventListener("click", handleSaveInline);
-
-  document
-    .getElementById("btn-cancelar-inline")
-    ?.addEventListener("click", () => {
-      viewState.modoEdicion = null;
-      renderConceptsUI();
-    });
 }
 
-async function handleSaveInline() {
-  if (!activeUid) return;
+/**
+ * Qué hace: recoge lo escrito en la fila de edición tal cual, sin
+ *           validar todavía.
+ * Recibe: el cuerpo de la tabla.
+ * Devuelve: los datos del formulario.
+ */
+function leerFormulario(tbody) {
+  return {
+    codigo_empresa: document.getElementById("input-concepto-codigo")?.value || "",
+    concepto: document.getElementById("input-concepto-nombre")?.value || "",
+    clase: valorPastillaActiva(tbody, "clase"),
+    variable_cantidad: valorPastillaActiva(tbody, "variable_cantidad"),
+    tipo_precio: valorPastillaActiva(tbody, "tipo_precio"),
+    forma_pago: valorPastillaActiva(tbody, "forma_pago")
+  };
+}
+
+/**
+ * Qué hace: guarda el concepto de la fila de edición, nuevo o
+ *           editado, validando antes con el servicio de datos.
+ * Recibe: nada; usa el estado de la pantalla.
+ * Devuelve: una promesa que termina al guardar o al avisar del error.
+ */
+async function guardarConcepto() {
+  if (!usuarioActual) return;
 
   const tbody = document.getElementById("tbody-conceptos");
   if (!tbody) return;
 
-  const editingId = viewState.modoEdicion;
+  const editingId = estadoVista.modoEdicion;
   const isEditingExisting = editingId && editingId !== "NUEVO";
-  if (isEditingExisting && !viewState.conceptos.some((c) => c.id === editingId)) {
-    viewState.modoEdicion = null;
+  if (isEditingExisting && !estadoVista.conceptos.some((c) => c.id === editingId)) {
+    estadoVista.modoEdicion = null;
     renderConceptsUI();
     await showAlert(
       "El concepto que estabas editando ya no existe.",
@@ -154,21 +108,8 @@ async function handleSaveInline() {
     return;
   }
 
-  const getPillValue = (campo) =>
-    tbody.querySelector(`.btn-pill-brutal[data-campo="${campo}"].active`)
-      ?.dataset.val || "";
-
   const btnGuardar = document.getElementById("btn-guardar-inline");
   const btnCancelar = document.getElementById("btn-cancelar-inline");
-
-  const rawInput = {
-    codigo_empresa: document.getElementById("input-concepto-codigo")?.value || "",
-    concepto: document.getElementById("input-concepto-nombre")?.value || "",
-    clase: getPillValue("clase"),
-    variable_cantidad: getPillValue("variable_cantidad"),
-    tipo_precio: getPillValue("tipo_precio"),
-    forma_pago: getPillValue("forma_pago")
-  };
 
   try {
     if (btnGuardar) btnGuardar.disabled = true;
@@ -177,10 +118,10 @@ async function handleSaveInline() {
     const { conceptId, payload } = prepareConceptSave(
       editingId,
       editingId,
-      rawInput
+      leerFormulario(tbody)
     );
-    await saveConceptDoc(activeUid, conceptId, payload);
-    viewState.modoEdicion = null;
+    await saveConceptDoc(usuarioActual, conceptId, payload);
+    estadoVista.modoEdicion = null;
     renderConceptsUI();
   } catch (err) {
     await showAlert(
@@ -193,10 +134,16 @@ async function handleSaveInline() {
   }
 }
 
-async function handleDeleteConcept(conceptId, triggerButton = null) {
-  if (!activeUid || !conceptId) return;
+/**
+ * Qué hace: pide confirmación y elimina un concepto, nombrándolo en
+ *           el aviso para que no haya duda de cuál es.
+ * Recibe: el concepto y el botón que lo pidió.
+ * Devuelve: una promesa que termina al eliminar, cancelar o fallar.
+ */
+async function eliminarConcepto(conceptId, triggerButton = null) {
+  if (!usuarioActual || !conceptId) return;
 
-  const conceptObj = viewState.conceptos.find((c) => c.id === conceptId);
+  const conceptObj = estadoVista.conceptos.find((c) => c.id === conceptId);
   const label = conceptObj?.concepto ? `"${conceptObj.concepto}"` : "este concepto";
 
   const confirmed = await showConfirm(
@@ -207,7 +154,7 @@ async function handleDeleteConcept(conceptId, triggerButton = null) {
 
   try {
     if (triggerButton) triggerButton.disabled = true;
-    await deleteConceptDoc(activeUid, conceptId);
+    await deleteConceptDoc(usuarioActual, conceptId);
   } catch (err) {
     await showAlert(
       err?.message || "Error eliminando el concepto.",
@@ -218,131 +165,103 @@ async function handleDeleteConcept(conceptId, triggerButton = null) {
   }
 }
 
-function startEdit(conceptId = null) {
+/**
+ * Qué hace: sale de la edición sin guardar y vuelve a la lista.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function salirDeEdicion() {
+  estadoVista.modoEdicion = null;
+  renderConceptsUI();
+}
+
+/**
+ * Qué hace: abre la edición de un concepto existente o de uno nuevo
+ *           con los valores de partida.
+ * Recibe: el identificador del concepto, o nada para uno nuevo.
+ * Devuelve: nada; deja la fila de edición pintada.
+ */
+function empezarEdicion(conceptId = null) {
   const tbody = document.getElementById("tbody-conceptos");
   const tituloModulo = document.getElementById("titulo-modulo");
   if (!tbody || !tituloModulo) return;
 
-  viewState.modoEdicion = conceptId || "NUEVO";
+  estadoVista.modoEdicion = conceptId || "NUEVO";
   tituloModulo.textContent = conceptId ? "Editando Concepto" : "Nuevo Concepto";
 
   const data = conceptId
-    ? viewState.conceptos.find((c) => c.id === conceptId)
-    : createEmptyConcept(viewState.variables[0]?.id || "");
+    ? estadoVista.conceptos.find((c) => c.id === conceptId)
+    : createEmptyConcept(estadoVista.variables[0]?.id || "");
 
   if (!data) {
-    viewState.modoEdicion = null;
+    estadoVista.modoEdicion = null;
     renderConceptsUI();
     return;
   }
 
-  renderEditRow(tbody, data);
-}
-
-export function renderConceptsUI() {
-  const tbody = document.getElementById("tbody-conceptos");
-  const tituloModulo = document.getElementById("titulo-modulo");
-  if (!tbody || !tituloModulo) return;
-
-  if (viewState.modoEdicion) return;
-
-  tituloModulo.textContent = "Conceptos Nómina";
-  tbody.innerHTML = "";
-
-  if (viewState.conceptos.length === 0) {
-    const emptyRow = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 7;
-    td.style.textAlign = "center";
-    td.textContent = "No hay conceptos.";
-    emptyRow.appendChild(td);
-    tbody.appendChild(emptyRow);
-    return;
-  }
-
-  viewState.conceptos.forEach((c) => {
-    const tr = document.createElement("tr");
-    const v = viewState.variables.find((item) => item.id === c.variable_cantidad);
-    const claseAbrev = c.clase ? String(c.clase).charAt(0).toUpperCase() : "";
-    const claseLower = String(c.clase || "").toLowerCase();
-
-    const tdCod = document.createElement("td");
-    tdCod.className = "text-center";
-    tdCod.textContent = c.codigo_empresa || "—";
-
-    const tdConcepto = document.createElement("td");
-    tdConcepto.className = "font-bold clickable-concept";
-    tdConcepto.style.cursor = "pointer";
-    tdConcepto.dataset.id = c.id;
-    tdConcepto.textContent = c.concepto || "";
-    tdConcepto.onclick = () => startEdit(c.id);
-
-    const tdClase = document.createElement("td");
-    if (claseAbrev) {
-      const badge = document.createElement("span");
-      badge.className = `badge-clase-view ${claseLower}`;
-      badge.textContent = claseAbrev;
-      tdClase.appendChild(badge);
-    } else {
-      tdClase.textContent = "—";
-    }
-
-    const tdCant = document.createElement("td");
-    if (c.variable_cantidad) {
-      const pill = document.createElement("span");
-      pill.className = `pill-variable ${v?.categoria || ""}`;
-      pill.textContent = v ? v.nombre : `(${c.variable_cantidad})`;
-      tdCant.appendChild(pill);
-    } else {
-      tdCant.textContent = "—";
-    }
-
-    const tdPrecio = document.createElement("td");
-    tdPrecio.textContent = c.tipo_precio === "Fijo" ? "F" : "V";
-
-    const tdPago = document.createElement("td");
-    tdPago.textContent = c.forma_pago || "";
-
-    const tdAccion = document.createElement("td");
-    tdAccion.className = "text-center";
-    const btnDel = document.createElement("button");
-    btnDel.type = "button";
-    btnDel.className = "btn-delete-link";
-    btnDel.setAttribute("aria-label", `Eliminar ${c.concepto || "concepto"}`);
-    btnDel.dataset.id = c.id;
-    btnDel.textContent = "❌";
-    btnDel.onclick = () => handleDeleteConcept(c.id, btnDel);
-    tdAccion.appendChild(btnDel);
-
-    tr.append(tdCod, tdConcepto, tdClase, tdCant, tdPrecio, tdPago, tdAccion);
-    tbody.appendChild(tr);
+  pintarFilaEdicion(tbody, data, {
+    variables: estadoVista.variables,
+    alGuardar: guardarConcepto,
+    alSalir: salirDeEdicion
   });
 }
 
-function bindStaticListeners() {
-  if (listenersBound) return;
-  listenersBound = true;
+/**
+ * Qué hace: repinta la lista de conceptos si no se está editando.
+ *           Mientras se edita, la fila de edición manda y las
+ *           escuchas no deben pisarla.
+ * Recibe: nada; usa el estado de la pantalla.
+ * Devuelve: nada.
+ */
+export function renderConceptsUI() {
+  const tituloModulo = document.getElementById("titulo-modulo");
+  if (!tituloModulo) return;
+
+  if (estadoVista.modoEdicion) return;
+
+  tituloModulo.textContent = "Conceptos Nómina";
+  pintarListaConceptos(estadoVista.conceptos, estadoVista.variables, {
+    alEditar: empezarEdicion,
+    alEliminar: eliminarConcepto
+  });
+}
+
+/**
+ * Qué hace: conecta el botón de nuevo concepto. Solo una vez.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function conectarBotones() {
+  if (botonesConectados) return;
+  botonesConectados = true;
 
   const btnNuevo = document.getElementById("btn-nuevo-concepto");
   if (btnNuevo) {
-    btnNuevo.addEventListener("click", () => startEdit(null));
+    btnNuevo.addEventListener("click", () => empezarEdicion(null));
   }
 }
 
+/**
+ * Qué hace: pone en marcha la pantalla de conceptos: escucha
+ *           variables y conceptos y repinta al cambiar.
+ * Recibe: el usuario conectado.
+ * Devuelve: una función para apagar la pantalla al salir. Si no
+ *           estamos en ella, una función vacía.
+ */
 export function initConceptsUI(uid) {
-  const hasTable = Boolean(document.getElementById("tbody-conceptos"));
-  if (!hasTable || !uid) {
+  const hayTabla = Boolean(document.getElementById("tbody-conceptos"));
+  if (!hayTabla || !uid) {
     return () => {};
   }
 
-  cleanupSubscriptions();
-  activeUid = uid;
-  bindStaticListeners();
+  cancelarEscuchas();
+  usuarioActual = uid;
+  conectarBotones();
 
-  unsubscribeVars = subscribeConceptVariables(
+  dejarDeEscucharVariables = subscribeConceptVariables(
     uid,
     (catDocs) => {
-      viewState.variables = buildVariablesFromCategoryDocs(catDocs);
+      estadoVista.variables = buildVariablesFromCategoryDocs(catDocs);
       renderConceptsUI();
     },
     async (err) => {
@@ -353,10 +272,10 @@ export function initConceptsUI(uid) {
     }
   );
 
-  unsubscribeConcepts = subscribeConcepts(
+  dejarDeEscucharConceptos = subscribeConcepts(
     uid,
     (items) => {
-      viewState.conceptos = sortConcepts(items);
+      estadoVista.conceptos = sortConcepts(items);
       renderConceptsUI();
     },
     async (err) => {
@@ -368,7 +287,7 @@ export function initConceptsUI(uid) {
   );
 
   return () => {
-    cleanupSubscriptions();
-    activeUid = null;
+    cancelarEscuchas();
+    usuarioActual = null;
   };
 }
