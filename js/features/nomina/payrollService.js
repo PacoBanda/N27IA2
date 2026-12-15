@@ -1,87 +1,140 @@
 // js/features/nomina/payrollService.js
-const CLASS_WEIGHT = {
+// Qué hace este archivo: el cálculo puro de la nómina de un mes.
+// Recibe los conceptos, los totales del diario y los precios ya
+// resueltos, y devuelve la foto de la nómina: cada concepto con su
+// cantidad, precio y subtotal, más bruto, deducciones y neto.
+// No toca la pantalla ni Firestore, así que se puede probar solo,
+// igual que el Excel: mismos datos, mismo resultado.
+
+// Orden en que se presentan las clases en la nómina:
+// primero devengos, después bases y al final retenciones.
+const PESO_CLASE = {
   devengo: 1,
   base: 2,
   retencion: 3
 };
 
-const PERIOD_KEY_PATTERN = /^\d{4}_(0[1-9]|1[0-2])$/;
+// Un periodo válido se escribe AAAA_MM, por ejemplo 2026_12.
+const FORMATO_PERIODO = /^\d{4}_(0[1-9]|1[0-2])$/;
 
-function parsePeriodKey(periodKey) {
-  const raw = String(periodKey || "");
-  if (!PERIOD_KEY_PATTERN.test(raw)) {
+/**
+ * Qué hace: comprueba y trocea un periodo AAAA_MM.
+ * Recibe: el periodo como texto.
+ * Devuelve: el año y el mes como números. Si el formato no vale, da error.
+ */
+function trocearPeriodo(periodo) {
+  const texto = String(periodo || "");
+  if (!FORMATO_PERIODO.test(texto)) {
     throw new Error("El periodo de nómina no tiene un formato válido (AAAA_MM).");
   }
-  const [anioStr, mesStr] = raw.split("_");
+  const [anioTexto, mesTexto] = texto.split("_");
   return {
-    anioInt: parseInt(anioStr, 10),
-    mesInt: parseInt(mesStr, 10)
+    anio: parseInt(anioTexto, 10),
+    mes: parseInt(mesTexto, 10)
   };
 }
 
-function isConceptPayableInMonth(formaPago, mesInt) {
+/**
+ * Qué hace: dice si un concepto se paga en un mes concreto. Los de
+ *           paga extra solo entran en junio o en diciembre.
+ * Recibe: la forma de pago del concepto y el mes (1 a 12).
+ * Devuelve: true si ese mes toca pagarlo.
+ */
+function sePagaEsteMes(formaPago, mes) {
   const pago = String(formaPago || "Mensual").trim().toLowerCase();
-  if (pago === "junio") return mesInt === 6;
-  if (pago === "diciembre") return mesInt === 12;
+  if (pago === "junio") return mes === 6;
+  if (pago === "diciembre") return mes === 12;
   return true;
 }
 
-export function getCurrentPeriodKey(dateObj = new Date()) {
-  const year = dateObj.getFullYear();
-  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
-  return `${year}_${month}`;
+/**
+ * Qué hace: da el periodo de una fecha, por ejemplo 2026_12.
+ * Recibe: una fecha; si no se pasa, la de hoy.
+ * Devuelve: el periodo como texto AAAA_MM.
+ */
+export function getCurrentPeriodKey(fecha = new Date()) {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  return `${anio}_${mes}`;
 }
 
-export function shiftPeriodKey(periodKey, deltaMonths) {
-  const { anioInt, mesInt } = parsePeriodKey(periodKey);
-  const shifted = new Date(anioInt, mesInt - 1 + Number(deltaMonths || 0), 1);
-  return getCurrentPeriodKey(shifted);
+/**
+ * Qué hace: mueve un periodo unos meses adelante o atrás, cruzando
+ *           el cambio de año si hace falta.
+ * Recibe: el periodo y cuántos meses mover (-1 anterior, 1 siguiente).
+ * Devuelve: el nuevo periodo AAAA_MM.
+ */
+export function shiftPeriodKey(periodo, mesesAMover) {
+  const { anio, mes } = trocearPeriodo(periodo);
+  const fechaMovida = new Date(anio, mes - 1 + Number(mesesAMover || 0), 1);
+  return getCurrentPeriodKey(fechaMovida);
 }
 
-export function sortPayrollConcepts(concepts = []) {
-  return [...concepts].sort((a, b) => {
-    const classA = String(a.clase || "").trim().toLowerCase();
-    const classB = String(b.clase || "").trim().toLowerCase();
-    const weightA = CLASS_WEIGHT[classA] || 4;
-    const weightB = CLASS_WEIGHT[classB] || 4;
+/**
+ * Qué hace: dice la clase de un concepto en minúsculas y sin espacios.
+ * Recibe: el concepto.
+ * Devuelve: «devengo», «base», «retencion» o lo que traiga.
+ */
+function claseDe(concepto) {
+  return String(concepto.clase || "").trim().toLowerCase();
+}
 
-    if (weightA !== weightB) {
-      return weightA - weightB;
-    }
+/**
+ * Qué hace: compara dos conceptos para ordenarlos: primero por clase,
+ *           después por código de empresa, después por nombre.
+ * Recibe: dos conceptos.
+ * Devuelve: negativo si el primero va antes, positivo si va después.
+ */
+function compararConceptos(a, b) {
+  const pesoA = PESO_CLASE[claseDe(a)] || 4;
+  const pesoB = PESO_CLASE[claseDe(b)] || 4;
+  if (pesoA !== pesoB) {
+    return pesoA - pesoB;
+  }
 
-    const codA = String(a.codigo_empresa || a.codigo || "").trim();
-    const codB = String(b.codigo_empresa || b.codigo || "").trim();
-    const byCode = codA.localeCompare(codB, undefined, {
-      numeric: true,
-      sensitivity: "base"
-    });
-    if (byCode !== 0) {
-      return byCode;
-    }
-
-    const byName = String(a.concepto || "").localeCompare(
-      String(b.concepto || ""),
-      undefined,
-      { sensitivity: "base" }
-    );
-    if (byName !== 0) {
-      return byName;
-    }
-
-    return String(a.id || "").localeCompare(String(b.id || ""));
+  const codigoA = String(a.codigo_empresa || a.codigo || "").trim();
+  const codigoB = String(b.codigo_empresa || b.codigo || "").trim();
+  const porCodigo = codigoA.localeCompare(codigoB, undefined, {
+    numeric: true,
+    sensitivity: "base"
   });
+  if (porCodigo !== 0) {
+    return porCodigo;
+  }
+
+  const porNombre = String(a.concepto || "").localeCompare(
+    String(b.concepto || ""),
+    undefined,
+    { sensitivity: "base" }
+  );
+  if (porNombre !== 0) {
+    return porNombre;
+  }
+
+  return String(a.id || "").localeCompare(String(b.id || ""));
 }
 
-export function calculatePayrollSnapshot({
-  periodKey,
-  conceptos,
-  valoresTotales,
-  preciosResueltos
-}) {
-  const { anioInt, mesInt } = parsePeriodKey(periodKey);
-  const diasDelMes = new Date(anioInt, mesInt, 0).getDate();
+/**
+ * Qué hace: ordena los conceptos como se verán en la nómina, sin
+ *           tocar la lista original.
+ * Recibe: la lista de conceptos.
+ * Devuelve: una lista nueva ya ordenada.
+ */
+export function sortPayrollConcepts(conceptos = []) {
+  return [...conceptos].sort(compararConceptos);
+}
 
-  const sistemaVariables = {
+/**
+ * Qué hace: prepara las variables del sistema que los conceptos
+ *           pueden usar como cantidad: el 1 fijo, los días del mes
+ *           y las bases y el total devengado, que se rellenan
+ *           durante el cálculo.
+ * Recibe: el año y el mes del periodo.
+ * Devuelve: el mapa de variables del sistema.
+ */
+function variablesDelSistema(anio, mes) {
+  const diasDelMes = new Date(anio, mes, 0).getDate();
+  return {
     C_S_cantidad_1: 1,
     C_S_base_cc: 0,
     C_S_base_at: 0,
@@ -90,72 +143,96 @@ export function calculatePayrollSnapshot({
     C_S_dias_mes: diasDelMes,
     C_S_dia_natural: diasDelMes
   };
+}
 
-  const totales = {
-    ...(valoresTotales || {}),
-    ...sistemaVariables
-  };
+/**
+ * Qué hace: calcula el subtotal de un concepto: cantidad por precio.
+ * Recibe: el concepto, su posición en la lista, los totales del
+ *         diario y los precios resueltos en el mismo orden.
+ * Devuelve: la cantidad, el precio y el subtotal.
+ */
+function subtotalDe(concepto, posicion, totales, precios) {
+  const cantidad = Number(totales[concepto.variable_cantidad] || 0);
+  const precio = Number(precios[posicion] || 0);
+  return { cantidad, precio, subtotal: cantidad * precio };
+}
 
-  const listaConceptos = Array.isArray(conceptos) ? conceptos : [];
-  const precios = Array.isArray(preciosResueltos) ? preciosResueltos : [];
-
-  // 1. Primera pasada: calcular devengos activos del mes para disponer del total devengado completo
+/**
+ * Qué hace: primera pasada del cálculo. Suma todos los devengos del
+ *           mes para conocer el total devengado, que luego usan las
+ *           bases de cotización.
+ * Recibe: los conceptos, el mes, los totales y los precios.
+ * Devuelve: el total devengado del mes.
+ */
+function calcularTotalDevengado(conceptos, mes, totales, precios) {
   let bruto = 0;
-  listaConceptos.forEach((c, i) => {
-    if (!isConceptPayableInMonth(c.forma_pago, mesInt)) return;
-    const clase = String(c.clase || "").trim().toLowerCase();
+  conceptos.forEach((concepto, posicion) => {
+    if (!sePagaEsteMes(concepto.forma_pago, mes)) return;
+    const clase = claseDe(concepto);
     if (clase === "base" || clase === "retencion") return;
 
-    const cant = Number(totales[c.variable_cantidad] || 0);
-    const precio = Number(precios[i] || 0);
-    const subtotal = cant * precio;
+    const { subtotal } = subtotalDe(concepto, posicion, totales, precios);
     if (Number.isFinite(subtotal) && subtotal !== 0) {
       bruto += subtotal;
     }
   });
-  totales.C_S_total_devengado = bruto;
+  return bruto;
+}
 
-  // 2. Segunda pasada: calcular bases de cotización con C_S_total_devengado ya resuelto
-  listaConceptos.forEach((c, i) => {
-    const nombreConcepto = String(c.concepto || "").trim().toLowerCase();
-    const cant = Number(totales[c.variable_cantidad] || 0);
-    const precio = Number(precios[i] || 0);
-    const subtotalCalculado = cant * precio;
-    if (!Number.isFinite(subtotalCalculado)) return;
+/**
+ * Qué hace: segunda pasada. Localiza las bases de cotización por su
+ *           nombre (Base C.C., Base A.T., Base H.E.) y deja su valor
+ *           disponible para las retenciones que se calculan sobre
+ *           ellas, como el IRPF o las cotizaciones.
+ * Recibe: los conceptos, los totales y los precios.
+ * Devuelve: nada; anota las bases en los totales.
+ */
+function calcularBases(conceptos, totales, precios) {
+  conceptos.forEach((concepto, posicion) => {
+    const nombre = String(concepto.concepto || "").trim().toLowerCase();
+    const { subtotal } = subtotalDe(concepto, posicion, totales, precios);
+    if (!Number.isFinite(subtotal)) return;
 
-    if (nombreConcepto.includes("base a.t.") || nombreConcepto.includes("base at")) {
-      totales.C_S_base_at = subtotalCalculado;
+    if (nombre.includes("base a.t.") || nombre.includes("base at")) {
+      totales.C_S_base_at = subtotal;
     }
-    if (nombreConcepto.includes("base c.c.") || nombreConcepto.includes("base cc")) {
-      totales.C_S_base_cc = subtotalCalculado;
+    if (nombre.includes("base c.c.") || nombre.includes("base cc")) {
+      totales.C_S_base_cc = subtotal;
     }
-    if (nombreConcepto.includes("base h.e.") || nombreConcepto.includes("base he")) {
-      totales.C_S_base_he = subtotalCalculado;
+    if (nombre.includes("base h.e.") || nombre.includes("base he")) {
+      totales.C_S_base_he = subtotal;
     }
   });
+}
 
-  // 3. Tercera pasada: construir los conceptos finales (devengos, bases y retenciones)
-  let brutoFinal = 0;
+/**
+ * Qué hace: tercera pasada. Construye la lista final de la nómina
+ *           con los conceptos que tienen importe, y suma bruto y
+ *           deducciones. Las bases se muestran pero no suman.
+ * Recibe: los conceptos, el mes, los totales y los precios.
+ * Devuelve: las líneas de la nómina y sus totales con el neto.
+ */
+function construirLineas(conceptos, mes, totales, precios) {
+  let bruto = 0;
   let deducciones = 0;
-  const items = [];
+  const lineas = [];
 
-  listaConceptos.forEach((c, i) => {
-    if (!isConceptPayableInMonth(c.forma_pago, mesInt)) return;
+  conceptos.forEach((concepto, posicion) => {
+    if (!sePagaEsteMes(concepto.forma_pago, mes)) return;
 
-    const cant = Number(totales[c.variable_cantidad] || 0);
-    const precio = Number(precios[i] || 0);
-    const subtotal = cant * precio;
-
+    const { cantidad, precio, subtotal } = subtotalDe(
+      concepto,
+      posicion,
+      totales,
+      precios
+    );
     if (!Number.isFinite(subtotal) || subtotal === 0) return;
 
-    const clase = String(c.clase || "").trim().toLowerCase();
-    const nombre = String(c.concepto || "").trim();
-    const codigo = c.codigo_empresa || "--";
-
-    items.push({
-      codigo,
-      nombre,
-      cantidad: cant,
+    const clase = claseDe(concepto);
+    lineas.push({
+      codigo: concepto.codigo_empresa || "--",
+      nombre: String(concepto.concepto || "").trim(),
+      cantidad,
       precio,
       subtotal,
       clase
@@ -164,16 +241,48 @@ export function calculatePayrollSnapshot({
     if (clase === "retencion") {
       deducciones += subtotal;
     } else if (clase !== "base") {
-      brutoFinal += subtotal;
+      bruto += subtotal;
     }
   });
 
   return {
-    items,
+    items: lineas,
     totales: {
-      bruto: brutoFinal,
+      bruto,
       deducciones,
-      neto: brutoFinal - deducciones
+      neto: bruto - deducciones
     }
   };
+}
+
+/**
+ * Qué hace: calcula la foto completa de la nómina de un mes en tres
+ *           pasadas: total devengado, bases y líneas finales.
+ * Recibe: el periodo, los conceptos ordenados, los totales del
+ *         diario y el precio de cada concepto en el mismo orden.
+ * Devuelve: las líneas de la nómina y bruto, deducciones y neto.
+ */
+export function calculatePayrollSnapshot({
+  periodKey,
+  conceptos,
+  valoresTotales,
+  preciosResueltos
+}) {
+  const { anio, mes } = trocearPeriodo(periodKey);
+
+  const totales = {
+    ...(valoresTotales || {}),
+    ...variablesDelSistema(anio, mes)
+  };
+  const listaConceptos = Array.isArray(conceptos) ? conceptos : [];
+  const precios = Array.isArray(preciosResueltos) ? preciosResueltos : [];
+
+  totales.C_S_total_devengado = calcularTotalDevengado(
+    listaConceptos,
+    mes,
+    totales,
+    precios
+  );
+  calcularBases(listaConceptos, totales, precios);
+  return construirLineas(listaConceptos, mes, totales, precios);
 }

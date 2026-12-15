@@ -1,4 +1,7 @@
 // js/features/nomina/payrollRepository.js
+// Qué hace este archivo: es la única puerta entre la pantalla de la
+// nómina y Firestore. Lee la nómina cerrada, los conceptos, los
+// totales del diario y los precios, y guarda el cierre del mes.
 import { db } from "../../core/firebase-init.js";
 import {
   collection,
@@ -14,12 +17,24 @@ import {
 
 const DATE_ISO_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
+/**
+ * Qué hace: busca la foto guardada de un mes cerrado.
+ * Recibe: el usuario y el periodo.
+ * Devuelve: la nómina cerrada, o null si ese mes sigue abierto.
+ */
 export async function getClosedPayroll(uid, periodKey) {
   if (!uid || !periodKey) return null;
   const snap = await getDoc(doc(db, "usuarios", uid, "NominasCerradas", periodKey));
   return snap.exists() ? snap.data() : null;
 }
 
+/**
+ * Qué hace: guarda la foto de un mes al cerrarlo. Si ya estaba
+ *           cerrado, no lo sobrescribe: da error, porque lo pagado
+ *           no se reescribe.
+ * Recibe: el usuario, el periodo y la foto a guardar.
+ * Devuelve: una promesa que termina al guardar.
+ */
 export async function saveClosedPayroll(uid, periodKey, closureData) {
   if (!uid || !periodKey) throw new Error("UID o periodo no válidos.");
   const docRef = doc(db, "usuarios", uid, "NominasCerradas", periodKey);
@@ -35,6 +50,12 @@ export async function saveClosedPayroll(uid, periodKey, closureData) {
   });
 }
 
+/**
+ * Qué hace: trae lo necesario para calcular un mes abierto: los
+ *           conceptos configurados y los totales del diario.
+ * Recibe: el usuario y el periodo.
+ * Devuelve: conceptos y valores totales del mes.
+ */
 export async function getPayrollInputs(uid, periodKey) {
   if (!uid || !periodKey) throw new Error("UID o periodo no válidos.");
   const [snapConceptos, docDiario] = await Promise.all([
@@ -54,6 +75,13 @@ export async function getPayrollInputs(uid, periodKey) {
   return { conceptos, valoresTotales };
 }
 
+/**
+ * Qué hace: busca el precio fijo vigente de un concepto en una
+ *           fecha: el último precio cuya fecha de vigencia sea
+ *           anterior o igual a esa fecha.
+ * Recibe: el usuario, el concepto y la fecha AAAA-MM-DD.
+ * Devuelve: el precio, o 0 si aún no hay ninguno vigente.
+ */
 export async function getFixedPriceForPeriod(uid, conceptId, periodDateStr) {
   if (!uid || !conceptId || !DATE_ISO_PATTERN.test(String(periodDateStr || ""))) {
     return 0;
@@ -72,6 +100,12 @@ export async function getFixedPriceForPeriod(uid, conceptId, periodDateStr) {
   return Number.isFinite(val) ? val : 0;
 }
 
+/**
+ * Qué hace: busca el precio variable de un concepto en un mes
+ *           concreto, de la tabla de precios por meses.
+ * Recibe: el usuario, el concepto, el año y el mes.
+ * Devuelve: el precio de ese mes, o 0 si no hay.
+ */
 export async function getVariablePriceForPeriod(uid, conceptId, year, monthInt) {
   if (!uid || !conceptId || !year || !monthInt) return 0;
 
