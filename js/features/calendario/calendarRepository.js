@@ -1,4 +1,8 @@
 // js/features/calendario/calendarRepository.js
+// Qué hace este archivo: es la única puerta entre la pantalla del diario
+// y Firestore. Aquí se leen y guardan los días, las categorías y la
+// configuración de columnas. Ningún otro archivo del diario habla con
+// la base de datos directamente.
 import { db } from "../../core/firebase-init.js";
 import {
   collection,
@@ -9,12 +13,22 @@ import {
   deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
 
+/**
+ * Qué hace: convierte una fecha en la clave del mes, por ejemplo 2026_12.
+ * Recibe: una fecha.
+ * Devuelve: la clave con la que se guarda ese mes en Firestore.
+ */
 export function formatMonthKey(dateObj) {
   const year = dateObj.getFullYear();
   const month = String(dateObj.getMonth() + 1).padStart(2, "0");
   return `${year}_${month}`;
 }
 
+/**
+ * Qué hace: localiza el documento de un mes del diario en Firestore.
+ * Recibe: el usuario y la clave del mes.
+ * Devuelve: la referencia al documento. Si faltan datos, da error.
+ */
 function getMonthDocRef(uid, monthKey) {
   if (!uid || !monthKey) {
     throw new Error("UID o clave de mes no válidos.");
@@ -22,6 +36,11 @@ function getMonthDocRef(uid, monthKey) {
   return doc(db, "usuarios", uid, "diario", monthKey);
 }
 
+/**
+ * Qué hace: localiza el documento con la configuración de columnas.
+ * Recibe: el usuario.
+ * Devuelve: la referencia al documento. Si falta el usuario, da error.
+ */
 function getSlotsConfigDocRef(uid) {
   if (!uid) {
     throw new Error("UID no válido.");
@@ -29,6 +48,11 @@ function getSlotsConfigDocRef(uid) {
   return doc(db, "usuarios", uid, "configuracion", "calendarioSlots");
 }
 
+/**
+ * Qué hace: escucha las categorías del usuario y avisa de cada cambio.
+ * Recibe: el usuario, qué hacer con las categorías y qué hacer si falla.
+ * Devuelve: la función para dejar de escuchar.
+ */
 export function subscribeCategories(uid, onNext, onError) {
   if (!uid) throw new Error("UID no válido.");
   const colRef = collection(db, "usuarios", uid, "categorias");
@@ -45,6 +69,12 @@ export function subscribeCategories(uid, onNext, onError) {
   );
 }
 
+/**
+ * Qué hace: escucha los días apuntados de un mes y avisa de cada cambio.
+ * Recibe: el usuario, la clave del mes, qué hacer con los datos
+ *         y qué hacer si falla.
+ * Devuelve: la función para dejar de escuchar.
+ */
 export function subscribeMonthData(uid, monthKey, onNext, onError) {
   const docRef = getMonthDocRef(uid, monthKey);
   return onSnapshot(
@@ -56,6 +86,14 @@ export function subscribeMonthData(uid, monthKey, onNext, onError) {
   );
 }
 
+/**
+ * Qué hace: prepara el cambio de un día para guardarlo sin pisar el
+ *           resto del mes. Lo que se quitó del día se marca para
+ *           borrarse también en Firestore.
+ * Recibe: los datos nuevos del día y los que había antes.
+ * Devuelve: el parche a guardar, o la orden de borrar el día si
+ *           quedó vacío.
+ */
 function buildDayPatch(newPayload, previousPayload = {}) {
   const hasData = newPayload && Object.keys(newPayload).length > 0;
   if (!hasData) {
@@ -64,14 +102,14 @@ function buildDayPatch(newPayload, previousPayload = {}) {
 
   const patch = { ...newPayload };
 
-  // Marcar claves de primer nivel eliminadas con deleteField()
+  // Las claves que ya no están en el día se marcan para borrarse.
   Object.keys(previousPayload || {}).forEach((key) => {
     if (!(key in newPayload)) {
       patch[key] = deleteField();
     }
   });
 
-  // Marcar sub-claves eliminadas dentro de S_complementos
+  // Igual dentro de los complementos: lo quitado se borra.
   if (
     previousPayload?.S_complementos &&
     typeof previousPayload.S_complementos === "object" &&
@@ -90,6 +128,12 @@ function buildDayPatch(newPayload, previousPayload = {}) {
   return patch;
 }
 
+/**
+ * Qué hace: guarda un día del diario junto con los totales del mes.
+ * Recibe: el usuario, la clave del mes, el número del día, los datos
+ *         nuevos, los totales recalculados y los datos anteriores.
+ * Devuelve: una promesa que termina cuando Firestore confirma.
+ */
 export async function saveDayEntry(
   uid,
   monthKey,
@@ -111,6 +155,11 @@ export async function saveDayEntry(
   );
 }
 
+/**
+ * Qué hace: borra un día del diario y actualiza los totales del mes.
+ * Recibe: el usuario, la clave del mes, el número del día y los totales.
+ * Devuelve: una promesa que termina cuando Firestore confirma.
+ */
 export async function deleteDayEntry(uid, monthKey, dayNumber, totalsMap) {
   const docRef = getMonthDocRef(uid, monthKey);
   await setDoc(
@@ -123,6 +172,11 @@ export async function deleteDayEntry(uid, monthKey, dayNumber, totalsMap) {
   );
 }
 
+/**
+ * Qué hace: escucha la configuración de columnas y avisa de cada cambio.
+ * Recibe: el usuario, qué hacer con la configuración y qué hacer si falla.
+ * Devuelve: la función para dejar de escuchar.
+ */
 export function subscribeCalendarSlotsConfig(uid, onNext, onError) {
   const docRef = getSlotsConfigDocRef(uid);
   return onSnapshot(
@@ -134,12 +188,22 @@ export function subscribeCalendarSlotsConfig(uid, onNext, onError) {
   );
 }
 
+/**
+ * Qué hace: lee una sola vez la configuración de columnas.
+ * Recibe: el usuario.
+ * Devuelve: la configuración guardada, o null si aún no hay ninguna.
+ */
 export async function getCalendarSlotsConfig(uid) {
   const docRef = getSlotsConfigDocRef(uid);
   const snap = await getDoc(docRef);
   return snap.exists() ? snap.data() : null;
 }
 
+/**
+ * Qué hace: guarda la configuración de columnas del diario.
+ * Recibe: el usuario y la configuración elegida.
+ * Devuelve: una promesa que termina cuando Firestore confirma.
+ */
 export async function saveCalendarSlotsConfig(uid, slotsConfig) {
   const docRef = getSlotsConfigDocRef(uid);
   await setDoc(docRef, slotsConfig, { merge: true });

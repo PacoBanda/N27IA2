@@ -1,313 +1,266 @@
 // js/features/calendario/totalsService.js
+// Qué hace este archivo: calcula los totales del mes a partir del
+// diario. Cuenta cuántas veces aparece cada opción (turnos, tipos de
+// día, pluses), suma las cantidades de los complementos y resuelve
+// las fórmulas del usuario. Es cálculo puro: no toca la pantalla ni
+// Firestore, así que se puede probar solo.
 
-function tokenizeArithmeticExpression(expr) {
-  const tokens = [];
-  let i = 0;
+import {
+  resolverExpresion,
+  construirExpresionFormula
+} from "./formulasCalculo.js";
 
-  while (i < expr.length) {
-    const ch = expr[i];
-
-    if (/\s/.test(ch)) {
-      i += 1;
-      continue;
-    }
-
-    if (/[0-9.]/.test(ch)) {
-      let numStr = "";
-      let dotCount = 0;
-
-      while (i < expr.length && /[0-9.]/.test(expr[i])) {
-        if (expr[i] === ".") {
-          dotCount += 1;
-          if (dotCount > 1) {
-            throw new Error(`Número mal formado en expresión: ${expr}`);
-          }
-        }
-        numStr += expr[i];
-        i += 1;
-      }
-
-      if (numStr === ".") {
-        throw new Error(`Número inválido en expresión: ${expr}`);
-      }
-
-      const parsed = Number(numStr);
-      if (!Number.isFinite(parsed)) {
-        throw new Error(`Valor numérico fuera de rango: ${numStr}`);
-      }
-
-      tokens.push({ type: "number", value: parsed });
-      continue;
-    }
-
-    if ("+-*/()".includes(ch)) {
-      tokens.push({ type: "op", value: ch });
-      i += 1;
-      continue;
-    }
-
-    throw new Error(`Carácter no permitido en expresión: "${ch}"`);
-  }
-
-  return tokens;
+/**
+ * Qué hace: dice si un identificador es una fórmula del usuario.
+ * Recibe: el identificador.
+ * Devuelve: true si es una fórmula (empieza por F_E_).
+ */
+function esFormula(identificador) {
+  return typeof identificador === "string" && identificador.startsWith("F_E_");
 }
 
-function evaluateArithmeticExpression(expr) {
-  const tokens = tokenizeArithmeticExpression(expr);
-  if (tokens.length === 0) {
-    return 0;
-  }
+/**
+ * Qué hace: prepara el contador del mes a cero, con una casilla por
+ *           cada opción de cada categoría, y anota los días del mes.
+ * Recibe: las categorías y la fecha del mes.
+ * Devuelve: el mapa de totales a cero.
+ */
+function prepararContador(categorias, fechaMes) {
+  const totales = {};
+  const fecha = fechaMes instanceof Date ? fechaMes : new Date(fechaMes);
+  totales["C_E_DiasMes"] = new Date(
+    fecha.getFullYear(),
+    fecha.getMonth() + 1,
+    0
+  ).getDate();
 
-  let pos = 0;
+  Object.keys(categorias).forEach((categoriaId) => {
+    const categoria = categorias[categoriaId];
+    if (!categoria || esFormula(categoriaId)) return;
 
-  function peek() {
-    return tokens[pos] || null;
-  }
-
-  function consume(expectedValue = null) {
-    const current = tokens[pos] || null;
-    if (!current || (expectedValue !== null && current.value !== expectedValue)) {
-      return null;
-    }
-    pos += 1;
-    return current;
-  }
-
-  function parseExpression() {
-    let left = parseTerm();
-
-    while (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
-      const op = consume().value;
-      const right = parseTerm();
-      left = op === "+" ? left + right : left - right;
-    }
-
-    return left;
-  }
-
-  function parseTerm() {
-    let left = parseUnary();
-
-    while (peek()?.type === "op" && (peek().value === "*" || peek().value === "/")) {
-      const op = consume().value;
-      const right = parseUnary();
-      if (op === "/") {
-        if (right === 0) {
-          throw new Error("División por cero en fórmula.");
-        }
-        left = left / right;
-      } else {
-        left = left * right;
+    (categoria.opciones || []).forEach((opcion) => {
+      if (opcion?.id) {
+        totales[opcion.id] = 0;
       }
-    }
+    });
+  });
 
-    return left;
-  }
-
-  function parseUnary() {
-    if (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
-      const op = consume().value;
-      const operand = parseUnary();
-      return op === "-" ? -operand : operand;
-    }
-    return parsePrimary();
-  }
-
-  function parsePrimary() {
-    const token = peek();
-    if (!token) {
-      throw new Error("Fin inesperado de expresión.");
-    }
-
-    if (token.type === "number") {
-      consume();
-      return token.value;
-    }
-
-    if (token.type === "op" && token.value === "(") {
-      consume("(");
-      const val = parseExpression();
-      if (!consume(")")) {
-        throw new Error("Falta paréntesis de cierre ')'.");
-      }
-      return val;
-    }
-
-    throw new Error(`Token inesperado: ${token.value}`);
-  }
-
-  const result = parseExpression();
-  if (pos !== tokens.length) {
-    throw new Error("Tokens sobrantes al evaluar la expresión.");
-  }
-
-  return result;
+  return totales;
 }
 
-function buildFormulaExpression(componentes = [], scopeVariables = {}, resolvedFormulaIds = new Set()) {
-  let expr = "";
-  let hasUnresolvedFormulaRef = false;
+/**
+ * Qué hace: suma al contador las cantidades de los complementos de
+ *           un día (horas extra, prima…).
+ * Recibe: el contador y los complementos guardados ese día.
+ * Devuelve: nada; actualiza el contador.
+ */
+function sumarComplementos(totales, complementosDia) {
+  Object.entries(complementosDia || {}).forEach(([opcionId, cantidad]) => {
+    if (totales[opcionId] !== undefined) {
+      totales[opcionId] += Number(cantidad || 0);
+    }
+  });
+}
 
-  for (const comp of componentes) {
-    if (comp?.esNumeroFijo) {
-      const fixedVal = Number(comp.valorFijo);
-      const safeFixed = Number.isFinite(fixedVal) ? fixedVal : 0;
-      expr += ` ${comp.signo || ""} ${safeFixed} `;
-      continue;
+/**
+ * Qué hace: cuenta en el contador la opción u opciones elegidas en
+ *           una categoría un día concreto.
+ * Recibe: el contador y el valor guardado (una opción o varias).
+ * Devuelve: nada; actualiza el contador.
+ */
+function contarOpciones(totales, valorGuardado) {
+  if (Array.isArray(valorGuardado)) {
+    valorGuardado.forEach((opcionId) => {
+      if (totales[opcionId] !== undefined) {
+        totales[opcionId] += 1;
+      }
+    });
+  } else if (valorGuardado && totales[valorGuardado] !== undefined) {
+    totales[valorGuardado] += 1;
+  }
+}
+
+/**
+ * Qué hace: suma al contador todo lo apuntado en un día del diario.
+ *           La nota y las categorías del sistema no cuentan.
+ * Recibe: el contador y los datos del día.
+ * Devuelve: nada; actualiza el contador.
+ */
+function sumarDia(totales, datosDia) {
+  Object.keys(datosDia).forEach((categoriaId) => {
+    if (
+      categoriaId === "comentario" ||
+      categoriaId === "C_sistema" ||
+      esFormula(categoriaId)
+    ) {
+      return;
     }
 
-    const varId = comp?.variableId;
-    if (typeof varId === "string" && varId.startsWith("F_E_") && !resolvedFormulaIds.has(varId)) {
-      hasUnresolvedFormulaRef = true;
+    if (categoriaId === "S_complementos") {
+      sumarComplementos(totales, datosDia["S_complementos"]);
+    } else {
+      contarOpciones(totales, datosDia[categoriaId]);
+    }
+  });
+}
+
+/**
+ * Qué hace: recorre todos los días del mes y los suma al contador.
+ *           Se salta los totales guardados, que no son un día.
+ * Recibe: el contador y los datos del mes.
+ * Devuelve: nada; actualiza el contador.
+ */
+function sumarMes(totales, datosMes) {
+  Object.entries(datosMes || {}).forEach(([diaId, datosDia]) => {
+    if (!datosDia || typeof datosDia !== "object") return;
+    if (diaId === "valoresTotales" || diaId === "C_sistema") return;
+    sumarDia(totales, datosDia);
+  });
+}
+
+/**
+ * Qué hace: deja disponibles para las fórmulas solo los valores
+ *           mayores que cero.
+ * Recibe: el contador ya sumado.
+ * Devuelve: el mapa de valores que las fórmulas pueden usar.
+ */
+function valoresParaFormulas(totales) {
+  const valores = {};
+  Object.entries(totales).forEach(([identificador, valor]) => {
+    if (valor > 0) {
+      valores[identificador] = valor;
+    }
+  });
+  return valores;
+}
+
+/**
+ * Qué hace: resuelve una fórmula concreta y anota su resultado.
+ *           Si la fórmula está mal, queda a cero y se avisa por consola.
+ * Recibe: el contador, los valores conocidos, las fórmulas resueltas,
+ *         el identificador de la fórmula y su configuración.
+ * Devuelve: nada; actualiza el contador y marca la fórmula resuelta.
+ */
+function resolverUnaFormula(
+  totales,
+  valores,
+  formulasResueltas,
+  formulaId,
+  expresion
+) {
+  if (!expresion) {
+    totales[formulaId] = 0;
+    valores[formulaId] = 0;
+    formulasResueltas.add(formulaId);
+    return;
+  }
+
+  try {
+    const resultado = resolverExpresion(expresion);
+    const redondeado = Number.isFinite(resultado)
+      ? Math.round(resultado * 100) / 100
+      : 0;
+    totales[formulaId] = redondeado;
+    valores[formulaId] = redondeado;
+  } catch (error) {
+    console.error("Error al calcular fórmula:", formulaId, error);
+    totales[formulaId] = 0;
+    valores[formulaId] = 0;
+  }
+  formulasResueltas.add(formulaId);
+}
+
+/**
+ * Qué hace: resuelve todas las fórmulas del usuario, en el orden que
+ *           haga falta: si una fórmula usa otra, espera a la siguiente
+ *           vuelta. Las que queden en círculo quedan a cero.
+ * Recibe: el contador, los valores conocidos y las categorías.
+ * Devuelve: nada; anota cada resultado en el contador.
+ */
+function resolverFormulas(totales, valores, categorias) {
+  const pendientes = Object.keys(categorias).filter((id) => esFormula(id));
+  const resueltas = new Set();
+  const vueltasMaximas = Math.max(1, pendientes.length + 1);
+
+  for (
+    let vuelta = 0;
+    vuelta < vueltasMaximas && pendientes.length > 0;
+    vuelta += 1
+  ) {
+    let huboAvance = false;
+    const siguenPendientes = [];
+
+    for (const formulaId of pendientes) {
+      const componentes = Array.isArray(categorias[formulaId]?.componentes)
+        ? categorias[formulaId].componentes
+        : [];
+      const { expresion, dependeDeFormulaSinResolver } =
+        construirExpresionFormula(componentes, valores, resueltas);
+
+      const puedeEsperar = vuelta < vueltasMaximas - 1;
+      if (dependeDeFormulaSinResolver && puedeEsperar) {
+        siguenPendientes.push(formulaId);
+        continue;
+      }
+
+      resolverUnaFormula(totales, valores, resueltas, formulaId, expresion);
+      huboAvance = true;
+    }
+
+    pendientes.length = 0;
+    pendientes.push(...siguenPendientes);
+
+    if (!huboAvance) {
       break;
     }
-
-    const varVal = Number(scopeVariables[varId] || 0);
-    const safeVarVal = Number.isFinite(varVal) ? varVal : 0;
-    expr += ` ${comp?.signo || ""} ${safeVarVal} `;
   }
 
-  return {
-    expr: expr.trim(),
-    hasUnresolvedFormulaRef
-  };
+  pendientes.forEach((formulaId) => {
+    totales[formulaId] = 0;
+    valores[formulaId] = 0;
+  });
 }
 
+/**
+ * Qué hace: quita del contador todo lo que quedó a cero, menos los
+ *           días del mes, que siempre se conservan.
+ * Recibe: el contador.
+ * Devuelve: nada; limpia el contador en el sitio.
+ */
+function quitarCeros(totales) {
+  Object.keys(totales).forEach((identificador) => {
+    if (totales[identificador] === 0 && identificador !== "C_E_DiasMes") {
+      delete totales[identificador];
+    }
+  });
+}
+
+/**
+ * Qué hace: calcula los totales completos del mes: conteos, sumas de
+ *           complementos y fórmulas, listos para mostrar y para que
+ *           la nómina los use.
+ * Recibe: los datos del mes, las categorías y la fecha del mes.
+ * Devuelve: el mapa de totales, o null si aún no hay categorías.
+ */
 export function calcularTotales(
-  datosMesActual = {},
-  categoriesConfig = {},
-  fechaActual = new Date()
+  datosMes = {},
+  categorias = {},
+  fechaMes = new Date()
 ) {
   if (
-    !categoriesConfig ||
-    typeof categoriesConfig !== "object" ||
-    Object.keys(categoriesConfig).length === 0
+    !categorias ||
+    typeof categorias !== "object" ||
+    Object.keys(categorias).length === 0
   ) {
     return null;
   }
 
-  const mapaTotalesConsolidados = {};
-  const baseDate = fechaActual instanceof Date ? fechaActual : new Date(fechaActual);
-  const diasMes = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0).getDate();
-  mapaTotalesConsolidados["C_E_DiasMes"] = diasMes;
+  const totales = prepararContador(categorias, fechaMes);
+  sumarMes(totales, datosMes);
 
-  Object.keys(categoriesConfig).forEach((catId) => {
-    const cat = categoriesConfig[catId];
-    if (!cat || catId.startsWith("F_E_")) return;
+  const valores = valoresParaFormulas(totales);
+  resolverFormulas(totales, valores, categorias);
 
-    (cat.opciones || []).forEach((opc) => {
-      if (opc?.id) {
-        mapaTotalesConsolidados[opc.id] = 0;
-      }
-    });
-  });
-
-  Object.entries(datosMesActual || {}).forEach(([diaId, datosDia]) => {
-    if (!datosDia || typeof datosDia !== "object") return;
-    if (diaId === "valoresTotales" || diaId === "C_sistema") return;
-
-    Object.keys(datosDia).forEach((catId) => {
-      if (catId === "comentario" || catId === "C_sistema" || catId.startsWith("F_E_")) {
-        return;
-      }
-
-      if (catId === "S_complementos") {
-        Object.entries(datosDia["S_complementos"] || {}).forEach(([opcId, val]) => {
-          if (mapaTotalesConsolidados[opcId] !== undefined) {
-            mapaTotalesConsolidados[opcId] += Number(val || 0);
-          }
-        });
-        return;
-      }
-
-      const val = datosDia[catId];
-      if (Array.isArray(val)) {
-        val.forEach((id) => {
-          if (mapaTotalesConsolidados[id] !== undefined) {
-            mapaTotalesConsolidados[id] += 1;
-          }
-        });
-      } else if (val && mapaTotalesConsolidados[val] !== undefined) {
-        mapaTotalesConsolidados[val] += 1;
-      }
-    });
-  });
-
-  const scopeVariables = {};
-  Object.entries(mapaTotalesConsolidados).forEach(([id, val]) => {
-    if (val > 0) {
-      scopeVariables[id] = val;
-    }
-  });
-
-  const formulaIds = Object.keys(categoriesConfig).filter((id) => id.startsWith("F_E_"));
-  const resolvedFormulaIds = new Set();
-  const pendingFormulaIds = [...formulaIds];
-  const maxPasses = Math.max(1, pendingFormulaIds.length + 1);
-
-  for (let pass = 0; pass < maxPasses && pendingFormulaIds.length > 0; pass += 1) {
-    let progressed = false;
-    const stillPending = [];
-
-    for (const catId of pendingFormulaIds) {
-      const fConf = categoriesConfig[catId];
-      const componentes = Array.isArray(fConf?.componentes) ? fConf.componentes : [];
-      const { expr, hasUnresolvedFormulaRef } = buildFormulaExpression(
-        componentes,
-        scopeVariables,
-        resolvedFormulaIds
-      );
-
-      if (hasUnresolvedFormulaRef && pass < maxPasses - 1) {
-        stillPending.push(catId);
-        continue;
-      }
-
-      if (!expr) {
-        mapaTotalesConsolidados[catId] = 0;
-        scopeVariables[catId] = 0;
-        resolvedFormulaIds.add(catId);
-        progressed = true;
-        continue;
-      }
-
-      try {
-        const resultado = evaluateArithmeticExpression(expr);
-        const redondeado = Number.isFinite(resultado)
-          ? Math.round(resultado * 100) / 100
-          : 0;
-        mapaTotalesConsolidados[catId] = redondeado;
-        scopeVariables[catId] = redondeado;
-        resolvedFormulaIds.add(catId);
-        progressed = true;
-      } catch (err) {
-        console.error("Error al calcular fórmula:", catId, err);
-        mapaTotalesConsolidados[catId] = 0;
-        scopeVariables[catId] = 0;
-        resolvedFormulaIds.add(catId);
-        progressed = true;
-      }
-    }
-
-    pendingFormulaIds.length = 0;
-    pendingFormulaIds.push(...stillPending);
-
-    if (!progressed) {
-      break;
-    }
-  }
-
-  // Cualquier fórmula restante por ciclo o referencia no resuelta queda en 0
-  pendingFormulaIds.forEach((catId) => {
-    mapaTotalesConsolidados[catId] = 0;
-    scopeVariables[catId] = 0;
-  });
-
-  Object.keys(mapaTotalesConsolidados).forEach((key) => {
-    if (mapaTotalesConsolidados[key] === 0 && key !== "C_E_DiasMes") {
-      delete mapaTotalesConsolidados[key];
-    }
-  });
-
-  return mapaTotalesConsolidados;
+  quitarCeros(totales);
+  return totales;
 }
