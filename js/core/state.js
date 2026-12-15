@@ -1,28 +1,45 @@
 // js/core/state.js
-const now = new Date();
-const defaultMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+// Qué hace este archivo: guarda el estado compartido de la app en
+// un solo sitio: quién está conectado, qué mes se está mirando y
+// la configuración cargada. Quien lo necesita lo lee de aquí y
+// quien lo cambia avisa con setState, para que las pantallas que
+// escuchan se enteren.
 
+/**
+ * Qué hace: da la clave del mes actual, por ejemplo "2026-12".
+ * Recibe: nada.
+ * Devuelve: la clave AAAA-MM de hoy.
+ */
+function claveMesActual() {
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+}
+
+// El estado compartido. Solo se cambia con setState, nunca a mano,
+// para que los avisos a las pantallas no se pierdan.
 export const state = {
-    usuarioActual: null,          // Objeto/datos del usuario autenticado (uid, email, perfil, etc.)
-    fechaActual: defaultMonthKey, // Mes/fecha activa, ej. "2026-12"
-    datosMesActual: {},         // Registros de días/conceptos del mes activo
-    categoriesConfig: [],       // Configuración de categorías
-    conceptosConfig: [],        // Configuración de conceptos
-    preciosConfig: {},          // Configuración de precios / complementos
-    visualConfig: {}            // Configuración visual de la app
+    usuarioActual: null,          // Datos del usuario conectado (uid, email, verificado)
+    fechaActual: claveMesActual(), // Mes activo, ej. "2026-12"
+    datosMesActual: {},           // Registros de días/conceptos del mes activo
+    categoriesConfig: [],         // Configuración de categorías
+    conceptosConfig: [],          // Configuración de conceptos
+    preciosConfig: {},            // Configuración de precios / complementos
+    visualConfig: {}              // Configuración visual de la app
 };
 
+// Pantallas o piezas que quieren enterarse de cada cambio.
 const listeners = new Set();
 
 /**
- * Actualiza una o varias propiedades del estado global y notifica a los suscriptores.
- * @param {Partial<typeof state>} partialState
+ * Qué hace: avisa a quien escucha de que el estado ha cambiado.
+ *           Si una escucha falla, las demás siguen recibiendo el aviso.
+ * Recibe: qué claves han cambiado en este aviso.
+ * Devuelve: nada.
  */
-export function setState(partialState) {
-    Object.assign(state, partialState);
+function avisarSuscriptores(cambios) {
     listeners.forEach((listener) => {
         try {
-            listener({ ...state }, partialState);
+            listener({ ...state }, cambios);
         } catch (err) {
             console.error("[state listener error]:", err);
         }
@@ -30,9 +47,21 @@ export function setState(partialState) {
 }
 
 /**
- * Suscribe una función a cambios en el estado global.
- * Devuelve una función para cancelar la suscripción.
- * @param {(nextState: typeof state, changedKeys: Partial<typeof state>) => void} listener
+ * Qué hace: cambia una o varias cosas del estado y avisa a quien
+ *           escucha.
+ * Recibe: solo las claves que cambian, con sus valores nuevos.
+ * Devuelve: nada.
+ */
+export function setState(cambios) {
+    Object.assign(state, cambios);
+    avisarSuscriptores(cambios);
+}
+
+/**
+ * Qué hace: apunta una función para que se entere de cada cambio
+ *           del estado.
+ * Recibe: qué hacer con el estado nuevo y las claves cambiadas.
+ * Devuelve: la función para dejar de escuchar.
  */
 export function subscribeState(listener) {
     listeners.add(listener);
