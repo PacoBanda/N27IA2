@@ -4,12 +4,6 @@
 // salen de las categorías, el orden de la lista y cómo se prepara un
 // concepto para guardarlo. No toca pantalla ni Firestore.
 
-const CLASS_ORDER = {
-  Devengo: 1,
-  Retencion: 2,
-  Base: 3
-};
-
 export const CLASS_OPTIONS = [
   { id: "Devengo", nombre: "Devengo" },
   { id: "Retencion", nombre: "Retención" },
@@ -61,37 +55,61 @@ export function buildVariablesFromCategoryDocs(categoryDocs = []) {
 }
 
 /**
- * Qué hace: ordena los conceptos como se ven en la lista: devengos,
- *           retenciones y bases, y dentro por código y nombre.
+ * Qué hace: ordena los conceptos como se ven en la lista: primero
+ *           los de clase Devengo, luego los de Retención y al final
+ *           los Base; dentro de cada clase, por código de empresa
+ *           ascendente (0001, 0203, 0313, 9901...). La comparación
+ *           es natural: los números dentro del código cuentan como
+ *           números, así «A2» va antes que «A10» y los ceros de la
+ *           izquierda no estorban. Los conceptos sin código van al
+ *           final de su clase. Si dos códigos son iguales, se
+ *           respeta el orden en que venían, para que la lista no
+ *           baile entre una carga y otra.
  * Recibe: los conceptos.
- * Devuelve: una lista nueva ordenada, sin tocar la original.
+ * Devuelve: una lista nueva ordenada, sin tocar la original ni los
+ *           datos guardados. Es solo el orden de esta lista; la
+ *           nómina sigue con su propio orden.
  */
 export function sortConcepts(concepts = []) {
-  return [...concepts].sort((a, b) => {
-    const prioA = CLASS_ORDER[a.clase] || 4;
-    const prioB = CLASS_ORDER[b.clase] || 4;
-    if (prioA !== prioB) {
-      return prioA - prioB;
-    }
+  // Orden de las clases en la lista: Devengo, Retención y Base.
+  const pesoClase = (concepto) => {
+    const clase = String(concepto.clase ?? "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    if (clase === "devengo") return 0;
+    if (clase === "retencion") return 1;
+    if (clase === "base") return 2;
+    return 3;
+  };
 
-    const codeA = String(a.codigo_empresa || "").trim();
-    const codeB = String(b.codigo_empresa || "").trim();
-    const byCode = codeA.localeCompare(codeB, undefined, { numeric: true });
-    if (byCode !== 0) {
-      return byCode;
-    }
+  return concepts
+    .map((concepto, indice) => ({ concepto, indice }))
+    .sort((a, b) => {
+      // Primero la clase: Devengo, Retención y Base.
+      const porClase = pesoClase(a.concepto) - pesoClase(b.concepto);
+      if (porClase !== 0) return porClase;
 
-    const byName = String(a.concepto || "").localeCompare(
-      String(b.concepto || ""),
-      undefined,
-      { sensitivity: "base" }
-    );
-    if (byName !== 0) {
-      return byName;
-    }
+      const codigoA = String(a.concepto.codigo_empresa ?? "").trim();
+      const codigoB = String(b.concepto.codigo_empresa ?? "").trim();
 
-    return String(a.id || "").localeCompare(String(b.id || ""));
-  });
+      // Sin código, al final de su clase.
+      if (!codigoA && codigoB) return 1;
+      if (codigoA && !codigoB) return -1;
+
+      if (codigoA && codigoB) {
+        const porCodigo = codigoA.localeCompare(codigoB, "es-ES", {
+          numeric: true,
+          sensitivity: "base"
+        });
+        if (porCodigo !== 0) return porCodigo;
+      }
+
+      // Mismo código (o ninguno): orden estable, el de llegada.
+      return a.indice - b.indice;
+    })
+    .map(({ concepto }) => concepto);
 }
 
 /**
