@@ -1,4 +1,7 @@
-/* CSS/totales.css */
+/* css/totales.css
+   Qué hace este archivo: el aspecto del resumen de totales del mes,
+   debajo del diario. Las tarjetas se reparten en dos columnas para
+   ver el resumen de un vistazo sin bajar tanto en el móvil. */
 .totals-container {
     background: #ffffff;
     border: 3px solid #000000;
@@ -17,9 +20,14 @@
     padding-bottom: 6px;
 }
 
+/* Dos columnas iguales. minmax(0, 1fr) deja que una tarjeta con
+   nombres largos se encoja y parta el texto en vez de desbordar.
+   align-items: start hace que cada tarjeta tenga su altura natural,
+   sin estirarse hasta la de su vecina. */
 .totals-grid {
-    display: flex;
-    flex-direction: column; /* Apilar bloques de totales */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
     gap: 10px;
 }
 
@@ -27,6 +35,8 @@
     border: 2px solid #000;
     padding: 8px;
     background: #ffe600;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .total-card-block h4 {
@@ -35,11 +45,12 @@
     border-bottom: 1.5px dashed #000;
     padding-bottom: 3px;
     text-transform: uppercase;
+    overflow-wrap: anywhere;
 }
 
 .total-row-item {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     font-size: 11px;
     margin-bottom: 4px;
 }
@@ -47,13 +58,20 @@
 .total-badge {
     width: 8px;
     height: 8px;
-    display: inline-block;
+    flex: none;
+    margin-top: 2px;
     margin-right: 6px;
     border: 1px solid #000;
 }
 
 .total-name {
+    min-width: 0;
     margin-right: 4px;
+    overflow-wrap: anywhere;
+}
+
+.total-row-item strong {
+    flex: none;
 }
 
 .no-data-text {
@@ -61,4 +79,14 @@
     color: #64748b;
     margin: 0;
     grid-column: 1 / -1;
+}
+
+/* En pantallas anchas el resumen no se estira de lado a lado:
+   se queda en un ancho legible y centrado, con sus dos columnas. */
+@media (min-width: 900px) {
+    .totals-container {
+        max-width: 900px;
+        margin-left: auto;
+        margin-right: auto;
+    }
 }
