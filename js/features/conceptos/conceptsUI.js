@@ -60,9 +60,9 @@ function cancelarEscuchas() {
  *           creando/modificando un concepto: el botón «Añadir
  *           Concepto» solo se ve en la lista, y la flecha de
  *           volver de la cabecera lleva a la lista mientras se
- *           edita (igual que SALIR, sin guardar) y al menú
- *           cuando se está en la lista, como en las demás
- *           pantallas.
+ *           edita (igual que SALIR, sin guardar) y a configuración
+ *           cuando se está en la lista, que es de donde cuelga
+ *           esta pantalla.
  * Recibe: nada; mira si hay una edición abierta.
  * Devuelve: nada.
  */
@@ -75,8 +75,8 @@ function actualizarControlesSegunEdicion() {
     configurarBotonVolver(salirDeEdicion, "Volver a la lista de conceptos");
   } else {
     configurarBotonVolver(() => {
-      window.location.href = "main.html";
-    }, "Volver al menú");
+      window.location.href = "configuracion.html";
+    }, "Volver a configuración");
   }
 }
 

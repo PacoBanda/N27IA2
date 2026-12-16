@@ -2,14 +2,26 @@
    ESTILOS BASE Y DEL MENÚ PRINCIPAL (BRUTALISTA)
    ========================================================================== */
 
+* {
+    box-sizing: border-box;
+}
+
 body {
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     background-color: #FFFFFF;
     color: #000000;
+    margin: 0;
+    /* El menú va centrado en la pantalla, en móvil y en escritorio. */
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 #app-container {
     width: 100%;
+    /* Ancho máximo para que en escritorio no se estire de lado a lado. */
+    max-width: 520px;
     padding: 12px;
 }
 
@@ -18,7 +30,6 @@ body {
     display: grid;
     grid-template-columns: repeat(1, 1fr);
     gap: 16px;
-    margin-top: 20px;
 }
 
 /* Botón de navegación */
@@ -30,6 +41,8 @@ body {
     background: #ffffff;
     border: 3px solid #000000;
     padding: 20px;
+    /* Botones grandes, cómodos para el dedo. */
+    min-height: 112px;
     cursor: pointer;
     font-weight: 800;
     font-size: 14px;
@@ -63,6 +76,60 @@ body {
 
 .nav-btn.btn-instrucciones {
     background-color: #00D8F6;
+}
+
+/* Configuración agrupa lo de uso ocasional; la guía vive dentro. */
+.nav-btn.btn-configuracion {
+    background-color: #b388ff;
+}
+
+.nav-btn.btn-guia {
+    background-color: #a7f3d0;
+}
+
+/* Cabecera del submenú de Configuración y de la Guía:
+   flecha de volver a la izquierda y título centrado. */
+.submenu-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.submenu-volver {
+    flex: none;
+    margin-bottom: 0;
+    padding: 12px;
+}
+
+.submenu-volver img {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+.submenu-titulo {
+    flex: 1;
+    margin: 0;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+/* Tarjeta de la Guía mientras llega la guía paso a paso. */
+.guia-proximamente {
+    border: 3px solid #000000;
+    background-color: #a7f3d0;
+    box-shadow: 6px 6px 0px #000000;
+    padding: 28px 20px;
+    text-align: center;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.guia-proximamente p {
+    margin: 8px 0;
 }
 
 /* Interacción al pasar el mouse */

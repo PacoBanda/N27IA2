@@ -9,24 +9,30 @@
 // ancha que las demás.
 
 /**
- * Qué hace: crea el botón de volver al menú, igual en todas las
- *           pantallas, con su icono a 20 píxeles.
- * Recibe: nada.
- * Devuelve: el botón listo; al pulsarlo va a main.html.
+ * Qué hace: crea el botón de volver, igual en todas las
+ *           pantallas, con su icono a 20 píxeles. Por defecto va
+ *           al menú principal; las pantallas que cuelgan de
+ *           Configuración (categorías y conceptos) declaran su
+ *           destino para volver allí.
+ * Recibe: el archivo destino y la etiqueta que lo describe.
+ * Devuelve: el botón listo; al pulsarlo va al destino indicado.
  */
-function crearBotonVolver() {
+function crearBotonVolver(
+  destino = "main.html",
+  etiqueta = "Volver al menú"
+) {
   const boton = document.createElement("button");
   boton.type = "button";
   boton.className = "back-to-menu cabecera-volver";
-  boton.setAttribute("aria-label", "Volver al menú");
-  boton.title = "Volver al menú";
+  boton.setAttribute("aria-label", etiqueta);
+  boton.title = etiqueta;
   boton.onclick = () => {
-    window.location.href = "main.html";
+    window.location.href = destino;
   };
 
   const icono = document.createElement("img");
-  icono.src = "./assets/volver.png";
-  icono.alt = "Volver al menú";
+  icono.src = "./assets/icono-volver.svg";
+  icono.alt = etiqueta;
   icono.className = "icono-volver";
   boton.appendChild(icono);
 
@@ -169,7 +175,9 @@ export function montarCabeceraPantalla({
   tituloId = "",
   tituloClase = "titulo-modulo",
   botonesAntes = [],
-  botonesDespues = []
+  botonesDespues = [],
+  destinoVolver = "main.html",
+  etiquetaVolver = "Volver al menú"
 } = {}) {
   const hueco = document.getElementById("cabecera-pantalla");
   if (!hueco) return null;
@@ -186,7 +194,7 @@ export function montarCabeceraPantalla({
     sonPesosValidos(columnas) ? columnas : columnasDeclaradas
   );
 
-  cabecera.appendChild(crearBotonVolver());
+  cabecera.appendChild(crearBotonVolver(destinoVolver, etiquetaVolver));
   botonesAntes.forEach((descripcion) =>
     cabecera.appendChild(crearBotonExtra(descripcion))
   );

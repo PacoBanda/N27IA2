@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>nominaweb — Guía</title>
+    <link rel="stylesheet" href="./css/main.css" />
+  </head>
+  <body>
+    <div id="app-container">
+      <!-- Cabecera: volver a Configuración y título. -->
+      <div class="submenu-cabecera">
+        <button
+          type="button"
+          class="back-to-menu submenu-volver"
+          aria-label="Volver a configuración"
+          title="Volver a configuración"
+          onclick="window.location.href = 'configuracion.html'">
+          <img src="./assets/icono-volver.svg" alt="Volver a configuración" />
+        </button>
+        <h1 class="submenu-titulo">GUÍA</h1>
+      </div>
+
+      <!-- Hueco reservado: la guía paso a paso para crear una
+           variable y un concepto se hará al final de la reforma.
+           De momento esta página solo anuncia que viene. -->
+      <div class="guia-proximamente">
+        <img src="assets/icono-guia.svg" class="nav-icon" alt="" />
+        <p><strong>Próximamente</strong></p>
+        <p>
+          Aquí irá la guía paso a paso para crear una variable y un
+          concepto, sin perderse la primera vez.
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
