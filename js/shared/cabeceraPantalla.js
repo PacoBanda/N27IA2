@@ -34,6 +34,24 @@ function crearBotonVolver() {
 }
 
 /**
+ * Qué hace: cambia a dónde lleva el botón de volver de la
+ *           cabecera ya montada. Sirve para pantallas con dos
+ *           niveles, como conceptos: en la lista vuelve al menú
+ *           y, mientras se crea o se modifica, vuelve a la lista.
+ * Recibe: qué hacer al pulsarlo y la etiqueta que lo describe.
+ * Devuelve: nada; si la cabecera aún no está montada, no hace nada.
+ */
+export function configurarBotonVolver(alPulsar, etiqueta = "Volver al menú") {
+  const boton = document.querySelector(".cabecera-volver");
+  if (!boton || typeof alPulsar !== "function") return;
+  boton.setAttribute("aria-label", etiqueta);
+  boton.title = etiqueta;
+  const icono = boton.querySelector(".icono-volver");
+  if (icono) icono.alt = etiqueta;
+  boton.onclick = alPulsar;
+}
+
+/**
  * Qué hace: crea el título de la pantalla.
  * Recibe: el texto, el id si el código de la pantalla lo busca
  *         (por ejemplo month-year-title o titulo-modulo) y la clase.

@@ -70,19 +70,9 @@ th, td {
     white-space: nowrap; 
 }
 
-/* 4. Columna de Acciones (X) - Modo Lectura */
-#tabla-conceptos th:last-child, 
-#tabla-conceptos td:last-child { 
-    width: 30px; 
-    padding: 4px 2px; 
-}
-
-/* 5. Ajuste de Acciones - Modo Edición */
-.fila-edicion-activa td:last-child {
-    width: auto;
-    min-width: 85px;
-    vertical-align: middle;
-}
+/* 4. Sin columna X en la lista ni columna lateral de acciones en
+      la edición: el espacio lo gana el nombre del concepto y los
+      botones Guardar, Salir y Eliminar van debajo de la tabla. */
 
 /* ==========================================================================
    4. COMPONENTES: BOTONES Y PILLS
@@ -146,38 +136,62 @@ th, td {
 /* ==========================================================================
    6. ACCIONES Y ESTILOS BRUTALISTAS
    ========================================================================== */
-.btn-delete-link { 
-  background: none; 
-  border: none; 
-  cursor: pointer; 
-  font-size: 14px; 
-  padding: 0; 
-}
-.btn-delete-link:hover { transform: scale(1.3); }
 
-.btn-guardar-brutal { 
-  background: #eef200; 
-  border: 2px solid #000; 
-  font-weight: bold; 
-  padding: 4px 8px; 
-  text-transform: uppercase; 
-  cursor: pointer; 
+.btn-guardar-brutal {
+  background: #eef200;
+  border: 2px solid #000;
+  font-weight: bold;
+  text-transform: uppercase;
+  cursor: pointer;
 }
 
-.btn-cancelar-brutal { 
-  background: #fff; 
-  border: 2px solid #000; 
-  color: #cc0000; 
-  font-weight: bold; 
-  padding: 4px 8px; 
-  text-transform: uppercase; 
-  cursor: pointer; 
+.btn-cancelar-brutal {
+  background: #fff;
+  border: 2px solid #000;
+  color: #cc0000;
+  font-weight: bold;
+  text-transform: uppercase;
+  cursor: pointer;
 }
 
-.fila-edicion-activa .btn-guardar-brutal,
-.fila-edicion-activa .btn-cancelar-brutal {
-    box-shadow: 2px 2px 0px #000;
-    margin-bottom: 2px;
+.btn-eliminar-brutal {
+  background: #cc0000;
+  border: 2px solid #000;
+  color: #fff;
+  font-weight: bold;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Botones de la edición debajo de la tabla: una fila a todo el
+   ancho, grandes para el dedo, repartiéndose el espacio. En la
+   lista el hueco está vacío y no ocupa nada. */
+.acciones-edicion-concepto {
+  display: flex;
+  gap: 10px;
+  width: calc(100% - 20px);
+  margin: 15px auto;
+}
+
+.acciones-edicion-concepto:empty {
+  display: none;
+}
+
+.acciones-edicion-concepto button {
+  flex: 1;
+  padding: 14px 6px;
+  font-size: 15px;
+  box-shadow: 3px 3px 0px #000;
+}
+
+.acciones-edicion-concepto button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Oculto mientras se crea o se modifica un concepto. */
+.btn-add-concept-yellow.hidden {
+  display: none;
 }
 
 .btn-add-concept-yellow {

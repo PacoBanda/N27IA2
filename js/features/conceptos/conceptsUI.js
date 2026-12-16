@@ -6,6 +6,7 @@
 // conceptsRepository.js.
 
 import { showConfirm, showAlert } from "../../shared/modalDialog.js";
+import { configurarBotonVolver } from "../../shared/cabeceraPantalla.js";
 import {
   buildVariablesFromCategoryDocs,
   sortConcepts,
@@ -52,6 +53,31 @@ function cancelarEscucha(funcionCancelar) {
 function cancelarEscuchas() {
   dejarDeEscucharVariables = cancelarEscucha(dejarDeEscucharVariables);
   dejarDeEscucharConceptos = cancelarEscucha(dejarDeEscucharConceptos);
+}
+
+/**
+ * Qué hace: ajusta los controles según se esté en la lista o
+ *           creando/modificando un concepto: el botón «Añadir
+ *           Concepto» solo se ve en la lista, y la flecha de
+ *           volver de la cabecera lleva a la lista mientras se
+ *           edita (igual que SALIR, sin guardar) y al menú
+ *           cuando se está en la lista, como en las demás
+ *           pantallas.
+ * Recibe: nada; mira si hay una edición abierta.
+ * Devuelve: nada.
+ */
+function actualizarControlesSegunEdicion() {
+  const btnNuevo = document.getElementById("btn-nuevo-concepto");
+  if (btnNuevo) {
+    btnNuevo.classList.toggle("hidden", Boolean(estadoVista.modoEdicion));
+  }
+  if (estadoVista.modoEdicion) {
+    configurarBotonVolver(salirDeEdicion, "Volver a la lista de conceptos");
+  } else {
+    configurarBotonVolver(() => {
+      window.location.href = "main.html";
+    }, "Volver al menú");
+  }
 }
 
 /**
@@ -110,10 +136,12 @@ async function guardarConcepto() {
 
   const btnGuardar = document.getElementById("btn-guardar-inline");
   const btnCancelar = document.getElementById("btn-cancelar-inline");
+  const btnEliminar = document.getElementById("btn-eliminar-inline");
 
   try {
     if (btnGuardar) btnGuardar.disabled = true;
     if (btnCancelar) btnCancelar.disabled = true;
+    if (btnEliminar) btnEliminar.disabled = true;
 
     const { conceptId, payload } = prepareConceptSave(
       editingId,
@@ -131,6 +159,7 @@ async function guardarConcepto() {
   } finally {
     if (btnGuardar) btnGuardar.disabled = false;
     if (btnCancelar) btnCancelar.disabled = false;
+    if (btnEliminar) btnEliminar.disabled = false;
   }
 }
 
@@ -138,10 +167,10 @@ async function guardarConcepto() {
  * Qué hace: pide confirmación y elimina un concepto, nombrándolo en
  *           el aviso para que no haya duda de cuál es.
  * Recibe: el concepto y el botón que lo pidió.
- * Devuelve: una promesa que termina al eliminar, cancelar o fallar.
+ * Devuelve: true si se eliminó; false si se canceló o falló.
  */
 async function eliminarConcepto(conceptId, triggerButton = null) {
-  if (!usuarioActual || !conceptId) return;
+  if (!usuarioActual || !conceptId) return false;
 
   const conceptObj = estadoVista.conceptos.find((c) => c.id === conceptId);
   const label = conceptObj?.concepto ? `"${conceptObj.concepto}"` : "este concepto";
@@ -150,11 +179,12 @@ async function eliminarConcepto(conceptId, triggerButton = null) {
     `¿Seguro que deseas eliminar ${label}? Esta acción no se puede deshacer.`,
     "⚠️ ELIMINAR CONCEPTO"
   );
-  if (!confirmed) return;
+  if (!confirmed) return false;
 
   try {
     if (triggerButton) triggerButton.disabled = true;
     await deleteConceptDoc(usuarioActual, conceptId);
+    return true;
   } catch (err) {
     await showAlert(
       err?.message || "Error eliminando el concepto.",
@@ -163,6 +193,7 @@ async function eliminarConcepto(conceptId, triggerButton = null) {
   } finally {
     if (triggerButton) triggerButton.disabled = false;
   }
+  return false;
 }
 
 /**
@@ -187,6 +218,7 @@ function empezarEdicion(conceptId = null) {
   if (!tbody || !tituloModulo) return;
 
   estadoVista.modoEdicion = conceptId || "NUEVO";
+  actualizarControlesSegunEdicion();
   tituloModulo.textContent = conceptId ? "Editando Concepto" : "Nuevo Concepto";
 
   const data = conceptId
@@ -202,7 +234,17 @@ function empezarEdicion(conceptId = null) {
   pintarFilaEdicion(tbody, data, {
     variables: estadoVista.variables,
     alGuardar: guardarConcepto,
-    alSalir: salirDeEdicion
+    alSalir: salirDeEdicion,
+    // Eliminar solo al modificar uno que ya existe; al crear, no.
+    // Si se elimina, se sale de la edición y se vuelve a la lista.
+    alEliminar: conceptId
+      ? async (btnEliminar) => {
+          if (await eliminarConcepto(conceptId, btnEliminar)) {
+            estadoVista.modoEdicion = null;
+            renderConceptsUI();
+          }
+        }
+      : null
   });
 }
 
@@ -217,12 +259,12 @@ export function renderConceptsUI() {
   const tituloModulo = document.getElementById("titulo-modulo");
   if (!tituloModulo) return;
 
+  actualizarControlesSegunEdicion();
   if (estadoVista.modoEdicion) return;
 
   tituloModulo.textContent = "Conceptos Nómina";
   pintarListaConceptos(estadoVista.conceptos, estadoVista.variables, {
-    alEditar: empezarEdicion,
-    alEliminar: eliminarConcepto
+    alEditar: empezarEdicion
   });
 }
 

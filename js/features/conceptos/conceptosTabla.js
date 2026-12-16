@@ -2,7 +2,10 @@
 // Qué hace este archivo: pinta la tabla de conceptos y su fila de
 // edición con pastillas. No escucha Firestore ni guarda: la pantalla
 // le pasa los datos y un contexto con qué hacer al guardar, salir,
-// editar o eliminar.
+// editar o eliminar. Eliminar solo se ofrece al modificar un
+// concepto que ya existe, nunca en la lista ni al crear uno nuevo.
+// Los botones de la edición van debajo de la tabla, a todo el
+// ancho, para no robar una columna lateral en el móvil.
 
 import {
   CLASS_OPTIONS,
@@ -44,13 +47,62 @@ function crearPastillasHtml(campo, opciones, valorActual) {
 
 
 /**
+ * Qué hace: vacía el hueco de botones de edición que va debajo de
+ *           la tabla, para que en la lista no quede ningún botón.
+ * Recibe: nada; busca el hueco en la página.
+ * Devuelve: nada.
+ */
+function limpiarBotonesEdicion() {
+  const hueco = document.getElementById("acciones-edicion-concepto");
+  if (hueco) hueco.innerHTML = "";
+}
+
+/**
+ * Qué hace: pinta debajo de la tabla, a todo el ancho y en una
+ *           fila, los botones grandes de la edición: Guardar y
+ *           Salir siempre, y Eliminar solo si el concepto ya
+ *           existe. Así la tabla no pierde una columna lateral
+ *           en el móvil.
+ * Recibe: el contexto (qué hacer al guardar, salir o eliminar;
+ *         sin alEliminar no hay botón de eliminar).
+ * Devuelve: nada; deja los botones pintados y conectados.
+ */
+function pintarBotonesEdicion(contexto) {
+  const hueco = document.getElementById("acciones-edicion-concepto");
+  if (!hueco) return;
+
+  hueco.innerHTML = `
+    <button type="button" id="btn-guardar-inline" class="btn-guardar-brutal">Guardar</button>
+    <button type="button" id="btn-cancelar-inline" class="btn-cancelar-brutal">Salir</button>
+    ${contexto.alEliminar ? '<button type="button" id="btn-eliminar-inline" class="btn-eliminar-brutal">Eliminar</button>' : ""}
+  `;
+
+  hueco
+    .querySelector("#btn-guardar-inline")
+    ?.addEventListener("click", contexto.alGuardar);
+
+  hueco
+    .querySelector("#btn-cancelar-inline")
+    ?.addEventListener("click", contexto.alSalir);
+
+  const btnEliminar = hueco.querySelector("#btn-eliminar-inline");
+  if (btnEliminar && contexto.alEliminar) {
+    btnEliminar.addEventListener("click", () =>
+      contexto.alEliminar(btnEliminar)
+    );
+  }
+}
+
+/**
  * Qué hace: pinta la fila de edición de un concepto: código, nombre
- *           y pastillas para clase, cantidad, precio y forma de pago,
- *           con Guardar y Salir. Solo una pastilla por grupo queda
- *           activa, como en Compose con una selección única.
+ *           y pastillas para clase, cantidad, precio y forma de pago.
+ *           Los botones van debajo de la tabla, no en una columna
+ *           lateral. Solo una pastilla por grupo queda activa,
+ *           como en Compose con una selección única.
  * Recibe: el cuerpo de la tabla, los datos del concepto y el
- *         contexto (variables y qué hacer al guardar o salir).
- * Devuelve: nada; deja la fila pintada y conectada.
+ *         contexto (variables y qué hacer al guardar, salir o
+ *         eliminar; sin alEliminar no hay botón de eliminar).
+ * Devuelve: nada; deja la fila y los botones pintados y conectados.
  */
 export function pintarFilaEdicion(tbody, data, contexto) {
   tbody.innerHTML = `
@@ -81,14 +133,10 @@ export function pintarFilaEdicion(tbody, data, contexto) {
           ${crearPastillasHtml("forma_pago", PAYMENT_PERIOD_OPTIONS, data.forma_pago)}
         </div>
       </td>
-      <td class="contenedor-acciones-edicion">
-        <div class="columna-vertical">
-          <button type="button" id="btn-guardar-inline" class="btn-guardar-brutal" style="width: 100%;">Guardar</button>
-          <button type="button" id="btn-cancelar-inline" class="btn-cancelar-brutal" style="width: 100%;">Salir</button>
-        </div>
-      </td>
     </tr>
   `;
+
+  pintarBotonesEdicion(contexto);
 
   const codeInput = document.getElementById("input-concepto-codigo");
   const nameInput = document.getElementById("input-concepto-nombre");
@@ -118,35 +166,30 @@ export function pintarFilaEdicion(tbody, data, contexto) {
       btn.classList.add("active");
     });
   });
-
-  document
-    .getElementById("btn-guardar-inline")
-    ?.addEventListener("click", contexto.alGuardar);
-
-  document
-    .getElementById("btn-cancelar-inline")
-    ?.addEventListener("click", contexto.alSalir);
 }
 
 
 /**
  * Qué hace: pinta la lista de conceptos: código, nombre tocable para
- *           editar, clase, variable de cantidad, tipo de precio,
- *           forma de pago y botón de eliminar.
+ *           editar, clase, variable de cantidad, tipo de precio y
+ *           forma de pago. Sin columna de eliminar: eso se hace
+ *           dentro de la pantalla de modificar. También vacía los
+ *           botones de edición de debajo de la tabla.
  * Recibe: los conceptos, las variables y el contexto con qué hacer
- *         al tocar un concepto o su botón de eliminar.
+ *         al tocar un concepto.
  * Devuelve: nada; deja la tabla pintada.
  */
 export function pintarListaConceptos(conceptos, variables, contexto) {
   const tbody = document.getElementById("tbody-conceptos");
   if (!tbody) return;
 
+  limpiarBotonesEdicion();
   tbody.innerHTML = "";
 
   if (conceptos.length === 0) {
     const emptyRow = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 7;
+    td.colSpan = 6;
     td.style.textAlign = "center";
     td.textContent = "No hay conceptos.";
     emptyRow.appendChild(td);
@@ -197,18 +240,7 @@ export function pintarListaConceptos(conceptos, variables, contexto) {
     const tdPago = document.createElement("td");
     tdPago.textContent = c.forma_pago || "";
 
-    const tdAccion = document.createElement("td");
-    tdAccion.className = "text-center";
-    const btnDel = document.createElement("button");
-    btnDel.type = "button";
-    btnDel.className = "btn-delete-link";
-    btnDel.setAttribute("aria-label", `Eliminar ${c.concepto || "concepto"}`);
-    btnDel.dataset.id = c.id;
-    btnDel.textContent = "❌";
-    btnDel.onclick = () => contexto.alEliminar(c.id, btnDel);
-    tdAccion.appendChild(btnDel);
-
-    tr.append(tdCod, tdConcepto, tdClase, tdCant, tdPrecio, tdPago, tdAccion);
+    tr.append(tdCod, tdConcepto, tdClase, tdCant, tdPrecio, tdPago);
     tbody.appendChild(tr);
   });
 }

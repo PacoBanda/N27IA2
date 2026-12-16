@@ -22,12 +22,17 @@
             <th>Cant.</th>
             <th>Precio</th>
             <th>Pago</th>
-            <th>X</th>
           </tr>
         </thead>
         <tbody id="tbody-conceptos"></tbody>
       </table>
     </div>
+
+    <!-- Botones de Guardar, Salir y Eliminar al crear o modificar:
+         van debajo de la tabla, a todo el ancho, para no robar
+         una columna lateral en el móvil. Los pinta conceptosTabla.js
+         y en la lista este hueco queda vacío. -->
+    <div id="acciones-edicion-concepto" class="acciones-edicion-concepto"></div>
 
     <button type="button" id="btn-nuevo-concepto" class="btn-add-concept-yellow">
       ➕ Añadir Concepto
