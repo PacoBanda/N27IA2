@@ -11,8 +11,12 @@
     <link rel="stylesheet" href="./css/modal.css" />
   </head>
   <body>
+    <!-- La cabecera va fuera del contenedor del diario para que,
+         al ser fija (sticky), acompañe también al bajar a los
+         totales y no se suelte al terminar la lista. -->
+    <div id="cabecera-pantalla"></div>
+
     <div class="calendar-container">
-      <div id="cabecera-pantalla"></div>
       <div id="calendar-grid" class="calendar-grid"></div>
     </div>
 

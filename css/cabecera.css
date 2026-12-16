@@ -11,6 +11,14 @@
 
 .cabecera-pantalla {
     --ancho-volver: 52px;
+    /* Fija al hacer scroll: se queda pegada arriba y el contenido
+       pasa por debajo. El fondo de cada variante es opaco, así que
+       nada se transparenta. Su z-index queda por encima del
+       contenido (incluidas las cabeceras de tabla de precios) y
+       por debajo de las ventanas modales (1000 en adelante). */
+    position: sticky;
+    top: 0;
+    z-index: 100;
     box-sizing: border-box;
     display: grid;
     /* El reparto exacto lo pone cabeceraPantalla.js según las
