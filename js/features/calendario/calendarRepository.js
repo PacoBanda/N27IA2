@@ -10,8 +10,10 @@ import {
   getDoc,
   setDoc,
   onSnapshot,
-  deleteField
+  deleteField,
+  runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
+import { configuracionColumnasACrear } from "./diarioColumnas.js";
 
 /**
  * Qué hace: convierte una fecha en la clave del mes, por ejemplo 2026_12.
@@ -197,6 +199,35 @@ export async function getCalendarSlotsConfig(uid) {
   const docRef = getSlotsConfigDocRef(uid);
   const snap = await getDoc(docRef);
   return snap.exists() ? snap.data() : null;
+}
+
+/**
+ * Qué hace: crea la configuración de columnas por defecto solo si la
+ *           cuenta aún no tiene ninguna, para que el diario nazca con
+ *           Lista_TipoDia, Lista_Turnos y las notas visibles. Va en
+ *           una transacción: si dos pestañas entran a la vez, una
+ *           crea y la otra encuentra el documento ya creado, sin
+ *           pisar nunca una configuración existente.
+ * Recibe: el usuario.
+ * Devuelve: la configuración que queda vigente: la que ya había o la
+ *           por defecto recién creada.
+ */
+export async function crearConfiguracionColumnasSiNoExiste(uid) {
+  const docRef = getSlotsConfigDocRef(uid);
+
+  return runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(docRef);
+    const configuracionGuardada = snap.exists() ? snap.data() : null;
+    const configuracionACrear =
+      configuracionColumnasACrear(configuracionGuardada);
+
+    if (!configuracionACrear) {
+      return configuracionGuardada;
+    }
+
+    transaction.set(docRef, configuracionACrear);
+    return configuracionACrear;
+  });
 }
 
 /**

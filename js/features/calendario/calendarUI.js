@@ -19,6 +19,7 @@ import {
   subscribeCategories,
   subscribeMonthData,
   subscribeCalendarSlotsConfig,
+  crearConfiguracionColumnasSiNoExiste,
   saveCalendarSlotsConfig
 } from "./calendarRepository.js";
 
@@ -201,6 +202,31 @@ function conectarBotones() {
 }
 
 /**
+ * Qué hace: si la cuenta entra por primera vez y aún no tiene
+ *           configuración de columnas, la crea con los valores por
+ *           defecto (Lista_TipoDia, Lista_Turnos y notas visibles) y
+ *           la aplica en pantalla en esta misma visita, sin recargar.
+ *           Si ya tenía configuración, no se toca nada.
+ * Recibe: el identificador del usuario.
+ * Devuelve: nada.
+ */
+function asegurarConfiguracionPorDefecto(uid) {
+  crearConfiguracionColumnasSiNoExiste(uid)
+    .then((configuracionVigente) => {
+      // Solo se aplica si seguimos con el mismo usuario y la escucha
+      // no ha traído ya una configuración: así nunca se pisa lo que
+      // el usuario tenga guardado o acabe de elegir.
+      if (usuarioActual !== uid) return;
+      if (Object.keys(configColumnas).length > 0) return;
+      configColumnas = configuracionVigente || {};
+      actualizarPantallaCompleta();
+    })
+    .catch((error) =>
+      mostrarError(error, "Error al crear la configuración de columnas.")
+    );
+}
+
+/**
  * Qué hace: empieza a escuchar la configuración de columnas y las
  *           categorías. Cada cambio repinta la pantalla.
  * Recibe: el identificador del usuario.
@@ -245,6 +271,7 @@ export function initCalendarUI(uid) {
   conectarBotones();
   escucharMesActual();
   escucharConfiguracionYCategorias(uid);
+  asegurarConfiguracionPorDefecto(uid);
 
   return () => {
     cancelarTodasLasEscuchas();

@@ -9,6 +9,34 @@
 // interno nunca se enseña al usuario, que ve «Columna 1, 2 y 3».
 export const ORDEN_COLUMNAS = ["slot_1", "slot_2", "slot_3"];
 
+// Configuración con la que nace el diario la primera vez que una
+// cuenta entra al calendario: columna 1 para Lista_TipoDia, columna 2
+// para Lista_Turnos, columna 3 vacía y la columna de notas visible.
+// Solo se usa si la cuenta aún no tiene configuración guardada; a
+// quien ya la tenga a su manera no se le toca nada.
+export const CONFIGURACION_COLUMNAS_POR_DEFECTO = Object.freeze({
+  slot_1: "C_tipodia",
+  slot_2: "C_turnos",
+  slot_3: "",
+  slot_nota: "true"
+});
+
+/**
+ * Qué hace: decide qué configuración hay que crear al entrar al
+ *           calendario por primera vez.
+ * Recibe: la configuración guardada, o null si la cuenta aún no
+ *         tiene ninguna.
+ * Devuelve: una copia de la configuración por defecto si no había
+ *           ninguna, o null si ya existía (aunque esté vacía: si el
+ *           usuario la dejó así, se respeta).
+ */
+export function configuracionColumnasACrear(configuracionGuardada) {
+  if (configuracionGuardada !== null && configuracionGuardada !== undefined) {
+    return null;
+  }
+  return { ...CONFIGURACION_COLUMNAS_POR_DEFECTO };
+}
+
 /**
  * Qué hace: dice si una categoría puede ponerse en una columna del diario.
  * Recibe: el identificador de la categoría.
