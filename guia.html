@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>nominaweb — Guía</title>
     <link rel="stylesheet" href="./css/main.css" />
+    <link rel="stylesheet" href="./css/guia.css" />
   </head>
   <body>
     <div id="app-container">
@@ -21,19 +22,23 @@
         <h1 class="submenu-titulo">GUÍA</h1>
       </div>
 
-      <!-- Hueco reservado: la guía paso a paso para crear una
-           variable y un concepto se hará al final de la reforma.
-           De momento esta página solo anuncia que viene. -->
+      <!-- Tarjeta verde de la guía: explica qué se va a hacer y
+           el botón la inicia. El asistente (guiaAsistente.js)
+           acompaña después entre pantallas con su bocadillo. -->
       <div class="guia-proximamente">
         <img src="assets/icono-guia.svg" class="nav-icon" alt="" />
-        <p><strong>Próximamente</strong></p>
         <p>
-          Aquí irá la guía paso a paso para crear una variable y un
-          concepto, sin perderse la primera vez.
+          Te guiaré paso a paso para crear una variable y asignarla
+          a un concepto nuevo o existente, sin perderse la primera
+          vez.
         </p>
+        <button type="button" id="btn-iniciar-guia" class="guia-boton-iniciar">
+          Iniciar guía
+        </button>
       </div>
     </div>
 
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/shared/guiaAsistente.js"></script>
   </body>
 </html>

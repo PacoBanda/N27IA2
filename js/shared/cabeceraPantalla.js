@@ -30,11 +30,11 @@ function crearBotonVolver(
     window.location.href = destino;
   };
 
-  const icono = document.createElement("img");
-  icono.src = "./assets/icono-volver.svg";
-  icono.alt = etiqueta;
-  icono.className = "icono-volver";
-  boton.appendChild(icono);
+  // La doble flecha va dibujada aquí mismo, sin depender de un
+  // archivo de assets/: así nunca sale como imagen rota.
+  boton.innerHTML =
+    '<svg class="icono-volver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>';
 
   return boton;
 }
@@ -52,8 +52,7 @@ export function configurarBotonVolver(alPulsar, etiqueta = "Volver al menú") {
   if (!boton || typeof alPulsar !== "function") return;
   boton.setAttribute("aria-label", etiqueta);
   boton.title = etiqueta;
-  const icono = boton.querySelector(".icono-volver");
-  if (icono) icono.alt = etiqueta;
+  // El icono es decorativo: la etiqueta va en el botón.
   boton.onclick = alPulsar;
 }
 

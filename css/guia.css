@@ -1,0 +1,175 @@
+/* ==========================================================================
+   GUÍA PASO A PASO: tarjeta de inicio y bocadillo del asistente
+   El bocadillo va abajo, en óvalo como lo dibujó Paco, compacto
+   para no tapar los botones que hay que pulsar. Mientras está
+   visible, la página gana espacio debajo (body.guia-activa) para
+   poder desplazar cualquier botón hasta verlo entero.
+   ========================================================================== */
+
+/* Botón grande de la tarjeta verde de guia.html. */
+.guia-boton-iniciar {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 16px;
+  background: #000000;
+  color: #ffffff;
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0px #000000;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.guia-boton-iniciar:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* Espacio extra al final de la página mientras el bocadillo está
+   visible, para que nada quede tapado sin poder desplazarlo. */
+body.guia-activa {
+  padding-bottom: 220px;
+}
+
+/* El bocadillo: óvalo blanco con borde grueso, fijo abajo y
+   centrado, por encima del contenido y de la cabecera fija, pero
+   por debajo de las ventanas de aviso (modal.css usa 99999). */
+.guia-bocadillo {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 9000;
+  width: calc(100% - 24px);
+  max-width: 520px;
+  max-height: 45dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #000000;
+  border: 3px solid #000000;
+  border-radius: 50% / 38%;
+  box-shadow: 6px 6px 0px #000000;
+  padding: 26px 44px 22px;
+  text-align: center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Contador de paso, pequeño, encima del texto. */
+.guia-bocadillo-paso {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #555555;
+}
+
+/* El texto que explica qué hay que hacer en cada paso. */
+.guia-bocadillo-texto {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* Botones del bocadillo: Seguir/Terminar y Salir de la guía. */
+.guia-bocadillo-botones {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.guia-btn-seguir {
+  padding: 10px 22px;
+  background: #ffe600;
+  color: #000000;
+  border: 3px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.guia-btn-salir {
+  padding: 10px 16px;
+  background: #ffffff;
+  color: #cc0000;
+  border: 3px solid #000000;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.guia-btn-seguir:hover,
+.guia-btn-salir:hover {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0px #000000;
+}
+
+/* Señal visual de un botón nombrado en el bocadillo: pastilla en
+   línea con su etiqueta y su icono después del texto, con el
+   color del botón en la app, para reconocerlo de un vistazo. */
+.guia-senal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  margin: 1px 2px;
+  padding: 2px 9px;
+  background: #ffffff;
+  border: 2.5px solid #000000;
+  box-shadow: 2px 2px 0px #000000;
+  font-size: 0.92em;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.guia-senal-icono {
+  display: inline-flex;
+  flex: none;
+}
+
+.guia-senal-icono svg {
+  width: 1.15em;
+  height: 1.15em;
+  display: block;
+}
+
+/* Volver va como texto normal y su pastilla lleva solo la doble
+   flecha, como el botón de la cabecera. */
+.guia-senal--volver {
+  padding: 3px 7px;
+}
+
+/* Colores de cada botón, los mismos que en la app. */
+.guia-senal--categorias {
+  background: #ff75d8;
+}
+
+.guia-senal--conceptos {
+  background: #ff9f43;
+}
+
+.guia-senal--ok {
+  background: #ffff00;
+}
+
+.guia-senal--anadir-concepto,
+.guia-senal--guardar {
+  background: #eef200;
+}
+
+/* «Añadir elemento +» en Categorías es un texto subrayado, no un
+   botón de color: su pastilla lo imita. */
+.guia-senal--anadir-elemento {
+  box-shadow: none;
+  text-decoration: underline;
+}
