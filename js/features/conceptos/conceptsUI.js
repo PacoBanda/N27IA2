@@ -143,10 +143,14 @@ async function guardarConcepto() {
     if (btnCancelar) btnCancelar.disabled = true;
     if (btnEliminar) btnEliminar.disabled = true;
 
+    // Se pasan los conceptos existentes para que el servicio impida
+    // guardar un nombre repetido; si lo hay, salta el aviso de abajo
+    // y la edición sigue abierta para corregirlo.
     const { conceptId, payload } = prepareConceptSave(
       editingId,
       editingId,
-      leerFormulario(tbody)
+      leerFormulario(tbody),
+      estadoVista.conceptos
     );
     await saveConceptDoc(usuarioActual, conceptId, payload);
     estadoVista.modoEdicion = null;

@@ -129,6 +129,49 @@ export function slugifyConceptName(name = "") {
 }
 
 /**
+ * Qué hace: deja el nombre de un concepto listo para compararlo con
+ *           otros sin que importen mayúsculas, acentos ni espacios
+ *           sobrantes, igual que se comparan los nombres en
+ *           Categorías. Así «Plus Noche», «plus noche» y
+ *           «  PLUS  NOCHE » cuentan como el mismo nombre.
+ * Recibe: el nombre.
+ * Devuelve: el nombre comparable, en minúsculas y sin acentos.
+ */
+export function nombreConceptoComparable(nombre = "") {
+  return String(nombre)
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+/**
+ * Qué hace: busca si ya existe otro concepto con el mismo nombre,
+ *           sin diferenciar mayúsculas, acentos ni espacios
+ *           sobrantes. El concepto que se está modificando no
+ *           cuenta como duplicado de sí mismo.
+ * Recibe: los conceptos existentes, el nombre candidato y el
+ *         identificador a excluir (el que se edita), si lo hay.
+ * Devuelve: el concepto repetido, o null si el nombre está libre.
+ */
+export function buscarConceptoDuplicado(
+  conceptos = [],
+  nombreCandidato = "",
+  idExcluir = null
+) {
+  const buscado = nombreConceptoComparable(nombreCandidato);
+  if (!buscado) return null;
+
+  return (
+    (conceptos || []).find((concepto) => {
+      if (idExcluir && concepto.id === idExcluir) return false;
+      return nombreConceptoComparable(concepto.concepto) === buscado;
+    }) || null
+  );
+}
+
+/**
  * Qué hace: crea un concepto nuevo con los valores de partida del
  *           formulario: devengo, precio variable y pago mensual.
  * Recibe: la variable de cantidad preseleccionada.
@@ -191,17 +234,48 @@ function normalizeCompanyCode(rawCode) {
 
 /**
  * Qué hace: deja un concepto listo para guardar: valida nombre,
- *           código, clase, tipo de precio y forma de pago, y decide
- *           su identificador. Los nuevos llevan sufijo único para
- *           no sobrescribir otro con el mismo nombre.
- * Recibe: si es nuevo o edición, el identificador si ya existía y
- *         lo escrito en el formulario.
- * Devuelve: el identificador y los datos a guardar.
+ *           código, clase, tipo de precio y forma de pago, decide
+ *           su identificador y comprueba que no haya ya otro
+ *           concepto con el mismo nombre, sin diferenciar
+ *           mayúsculas, acentos ni espacios sobrantes. Modificar
+ *           un concepto sin cambiarle el nombre siempre se puede,
+ *           aunque quedara algún duplicado de antes. Los nuevos
+ *           llevan sufijo único en el identificador para no
+ *           sobrescribir ningún documento existente.
+ * Recibe: si es nuevo o edición, el identificador si ya existía,
+ *         lo escrito en el formulario y los conceptos existentes.
+ * Devuelve: el identificador y los datos a guardar. Si el nombre
+ *           está repetido, da error nombrando el concepto que ya
+ *           existe, para corregirlo sin salir de la edición.
  */
-export function prepareConceptSave(mode, existingId, rawInput) {
+export function prepareConceptSave(mode, existingId, rawInput, conceptosExistentes = []) {
   const conceptoTexto = String(rawInput?.concepto || "").trim();
   if (!conceptoTexto) {
     throw new Error("El nombre del concepto es obligatorio.");
+  }
+
+  const esNuevo = mode === "NUEVO";
+  const conceptoEditado = esNuevo
+    ? null
+    : (conceptosExistentes || []).find((c) => c.id === existingId);
+  const nombreSinCambiar =
+    conceptoEditado &&
+    nombreConceptoComparable(conceptoEditado.concepto) ===
+      nombreConceptoComparable(conceptoTexto);
+
+  if (!nombreSinCambiar) {
+    const duplicado = buscarConceptoDuplicado(
+      conceptosExistentes,
+      conceptoTexto,
+      esNuevo ? null : existingId
+    );
+    if (duplicado) {
+      throw new Error(
+        `Ya existe un concepto llamado "${duplicado.concepto}". ` +
+          "No puede haber dos conceptos con el mismo nombre: " +
+          "cambia el nombre para poder guardarlo."
+      );
+    }
   }
 
   const slug = slugifyConceptName(conceptoTexto);
@@ -228,7 +302,7 @@ export function prepareConceptSave(mode, existingId, rawInput) {
   }
 
   // Los conceptos nuevos reciben un sufijo único para no sobrescribir
-  // documentos existentes con el mismo slug (por ejemplo, nombres repetidos).
+  // ningún documento existente aunque el slug coincidiera.
   const conceptId = isNew
     ? `C_N_${slug}_${createUniqueConceptSuffix()}`
     : existingId;
