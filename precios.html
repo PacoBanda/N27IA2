@@ -5,29 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Configuración de Precios</title>
     <link rel="stylesheet" href="./css/precios.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
     <link rel="stylesheet" href="./css/modal.css" />
   </head>
   <body>
 
-    <div class="calendar-header">
-      <button
-        type="button"
-        class="btn-toggle-brutal btn-volver-menu"
-        aria-label="Volver al menú"
-        title="Volver al menú"
-        onclick="window.location.href = 'main.html'"
-      >
-        <img
-          src="./assets/volver.png"
-          alt="Volver al menú"
-          class="icono-volver"
-        />
-      </button>
-
-      <button type="button" id="btn-toggle-fijo" class="btn-toggle-brutal">
-        Mostrar/Ocultar Precios Fijos
-      </button>
-    </div>
+    <div id="cabecera-pantalla"></div>
 
     <div class="seccion-precio hidden" id="bloque-fijo">
       <div class="cabecera-seccion">
@@ -79,6 +62,16 @@
       </div>
     </div>
 
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "precios",
+        columnas: 1,
+        botonesDespues: [
+          { id: "btn-toggle-fijo", texto: "Mostrar/Ocultar Precios Fijos", clase: "btn-toggle-brutal" }
+        ]
+      });
+    </script>
     <script type="module" src="./js/main.js"></script>
   </body>
 </html>

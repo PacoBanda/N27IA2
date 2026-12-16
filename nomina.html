@@ -5,37 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Resumen de Nómina</title>
     <link rel="stylesheet" href="./css/nomina.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
     <link rel="stylesheet" href="./css/modal.css" />
   </head>
   <body>
 
-    <div class="calendar-header">
-      <button
-        type="button"
-        class="btn-toggle-brutal"
-        aria-label="Volver al menú"
-        title="Volver al menú"
-        onclick="window.location.href = 'main.html'"
-      >
-        <img
-          src="./assets/volver.png"
-          alt="Volver al menú"
-          style="width: 20px; height: 20px"
-        />
-      </button>
-
-      <h2 class="titulo-modulo">📊 CÁLCULO DE NÓMINA</h2>
-    </div>
-
-    <div class="barra-navegacion-mes">
-      <button type="button" id="btn-mes-anterior" class="btn-nav-brutal">
-        &lt; Anterior
-      </button>
-      <h3 id="titulo-mes-anio-nomina" class="cartel-mes-actual">Cargando...</h3>
-      <button type="button" id="btn-mes-siguiente" class="btn-nav-brutal">
-        Siguiente &gt;
-      </button>
-    </div>
+    <div id="cabecera-pantalla"></div>
 
     <div class="grid-tablas-nomina">
       <div class="bloque-financiero col-devengos">
@@ -104,6 +79,22 @@
       🔒 CERRAR NÓMINA
     </button>
 
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "nomina",
+        columnas: [1, 1.6, 1],
+        titulo: "Cargando...",
+        tituloId: "titulo-mes-anio-nomina",
+        tituloClase: "cartel-mes-actual",
+        botonesAntes: [
+          { id: "btn-mes-anterior", texto: "< Anterior", clase: "btn-nav-brutal" }
+        ],
+        botonesDespues: [
+          { id: "btn-mes-siguiente", texto: "Siguiente >", clase: "btn-nav-brutal" }
+        ]
+      });
+    </script>
     <script type="module" src="./js/main.js"></script>
   </body>
 </html>

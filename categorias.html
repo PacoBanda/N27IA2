@@ -5,26 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Configuración de Variables - Nómina</title>
     <link rel="stylesheet" href="./css/categorias.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
     <link rel="stylesheet" href="./css/modal.css" />
   </head>
   <body>
 
-    <div class="calendar-header">
-      <button
-        type="button"
-        class="back-to-menu"
-        aria-label="Volver al menú"
-        title="Volver al menú"
-        onclick="window.location.href = 'main.html'">
-        <img
-          src="./assets/volver.png"
-          alt="Volver al menú"
-          style="width: 20px; height: 20px"
-        />
-      </button>
-
-      <h2 class="titulo-modulo">CONFIGURACIÓN DE VARIABLES</h2>
-    </div>
+    <div id="cabecera-pantalla"></div>
 
     <div class="grid-columnas">
 
@@ -91,6 +77,14 @@
 
     </div>
 
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "categorias",
+        columnas: 1,
+        titulo: "CONFIGURACIÓN DE VARIABLES"
+      });
+    </script>
     <script type="module" src="./js/main.js"></script>
 
   </body>

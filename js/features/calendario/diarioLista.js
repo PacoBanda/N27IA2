@@ -1,6 +1,7 @@
 // js/features/calendario/diarioLista.js
 // Qué hace este archivo: pinta la lista del diario, un día por fila,
-// con toda la información a la vista, se ve el mes entero y se localiza rápido un
+// con toda la información a la vista. Es la vista que prefiere el hijo
+// de Paco: de un vistazo se ve el mes entero y se localiza rápido un
 // día concreto sin abrir cada día. No carga ni guarda datos: recibe
 // los datos ya cargados y avisa cuando se toca un día.
 
@@ -187,7 +188,7 @@ function crearFilaDia(
 }
 
 /**
- * Qué hace: escribe el título del mes, por ejemplo «DICIEMBRE 2026».
+ * Qué hace: escribe el título del mes, por ejemplo «2026 DICIEMBRE».
  * Recibe: la fecha del mes mostrado.
  * Devuelve: nada; actualiza el título en pantalla.
  */
@@ -197,7 +198,7 @@ function pintarTituloMes(fechaMes) {
   const nombreMes = fechaMes
     .toLocaleString("es-ES", { month: "long" })
     .toUpperCase();
-  titulo.textContent = `${nombreMes} ${fechaMes.getFullYear()}`;
+  titulo.textContent = `${fechaMes.getFullYear()} ${nombreMes}`;
 }
 
 /**

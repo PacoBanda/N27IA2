@@ -1,0 +1,205 @@
+/* ==========================================================================
+   CABECERA COMÚN DE PANTALLA
+   Aspecto único de la cabecera de calendario, categorías, conceptos,
+   nómina y precios. Se reparte en columnas: a la izquierda, siempre,
+   una columna fija para el botón de volver; después, las columnas
+   que declare cada pantalla, iguales (columnas: 1 en categorías,
+   conceptos y precios) o con pesos para que la central sea más
+   ancha (calendario y nómina). Cada pantalla
+   conserva su color con su variante (.cabecera--calendario, etc.).
+   ========================================================================== */
+
+.cabecera-pantalla {
+    --ancho-volver: 52px;
+    box-sizing: border-box;
+    display: grid;
+    /* El reparto exacto lo pone cabeceraPantalla.js según las
+       columnas declaradas; esto es solo el de partida. */
+    grid-template-columns: var(--ancho-volver) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+    width: 100%;
+    border: 2px solid #000;
+    margin-bottom: 10px;
+}
+
+/* Color y aire de cada pantalla, como estaban antes de unificar. */
+.cabecera--calendario {
+    gap: 6px;
+    background: #ffe600;
+}
+
+.cabecera--categorias {
+    max-width: 480px;
+    background: #ff75d8;
+    border-width: 3px;
+    margin-bottom: 15px;
+    box-shadow: 4px 4px 0px #000000;
+}
+
+.cabecera--conceptos {
+    background: #ff9f43;
+}
+
+.cabecera--nomina {
+    background: #6bcb77;
+    border-width: 3px;
+    box-shadow: 4px 4px 0px #000;
+    margin-bottom: 15px;
+}
+
+.cabecera--precios {
+    background: #4d96ff;
+    margin-bottom: 15px;
+    box-shadow: 2px 2px 0px #000;
+}
+
+/* Botón de volver al menú, en su columna fija, igual en las cinco. */
+.cabecera-pantalla .cabecera-volver {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    background: #ffffff;
+    border: 2px solid #000000;
+    padding: 6px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #000000;
+    transition: transform 0.05s, box-shadow 0.05s;
+}
+
+.cabecera-pantalla .cabecera-volver:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0px #000000;
+}
+
+.cabecera-pantalla .icono-volver {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+/* Cada pieza ocupa su columna sin empujar a las demás. */
+.cabecera-pantalla > * {
+    min-width: 0;
+}
+
+/* Botones propios del calendario (ANTERIOR, rueda, SIGUIENTE). */
+.cabecera--calendario button {
+    padding: 6px 4px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    border: 1.5px solid #000;
+    background: #fff;
+}
+
+.cabecera--calendario #month-year-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    background: transparent;
+    font-size: 1.1rem;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+/* Título de cada pantalla, sin fondo: se ve el color de la cabecera. */
+.cabecera-pantalla h2.titulo-modulo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    background: transparent;
+    text-align: center;
+}
+
+.cabecera--categorias h2.titulo-modulo {
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+}
+
+.cabecera--conceptos h2.titulo-modulo {
+    font-size: 18px;
+    padding: 10px 4px;
+    text-transform: uppercase;
+}
+
+/* Nómina: Anterior, periodo y Siguiente viven en la cabecera.
+   El periodo es texto plano sobre el verde, sin caja de botón:
+   solo los botones llevan fondo blanco y borde. */
+.cabecera--nomina .cartel-mes-actual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border: none;
+    padding: 8px 2px;
+    font-size: 17px;
+    font-weight: 900;
+    text-transform: uppercase;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+}
+
+.cabecera--nomina .btn-nav-brutal {
+    background: #fff;
+    border: 3px solid #000;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 8px 6px;
+    box-shadow: 3px 3px 0px #000;
+}
+
+.cabecera--nomina .btn-nav-brutal:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px #000;
+}
+
+/* Precios: el botón ocupa toda su columna. */
+.cabecera--precios .btn-toggle-brutal {
+    width: 100%;
+    height: 100%;
+}
+
+/* En pantallas grandes, categorías ensancha como su rejilla. */
+@media (min-width: 768px) {
+    .cabecera--categorias {
+        max-width: 850px;
+    }
+}
+
+/* En móvil la columna de volver se estrecha un poco y las demás
+   se reparten lo que queda; nada se apila a ancho completo. */
+@media (max-width: 480px) {
+    .cabecera-pantalla {
+        --ancho-volver: 46px;
+        gap: 5px;
+        padding: 8px;
+    }
+
+    .cabecera--calendario button {
+        padding: 6px 2px;
+        font-size: 11px;
+    }
+
+    .cabecera--calendario #month-year-title {
+        font-size: 0.95rem;
+    }
+
+    .cabecera--nomina .cartel-mes-actual {
+        padding: 6px 2px;
+        font-size: 15px;
+    }
+
+    .cabecera--nomina .btn-nav-brutal {
+        padding: 6px 2px;
+        font-size: 12px;
+    }
+}

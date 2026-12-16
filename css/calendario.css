@@ -17,34 +17,8 @@ body {
 }
 
 /* ==========================================================================
-   2. CABECERA
+   2. CABECERA (común, en css/cabecera.css)
    ========================================================================== */
-.calendar-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 4px;
-    padding: 10px;
-    width: 100%;
-    background: #ffe600;
-    border: 2px solid #000;
-    margin-bottom: 10px;
-}
-
-.calendar-header button {
-    padding: 6px 6px;
-    font-size: 13px;
-    font-weight: bold;
-    cursor: pointer;
-    border: 1.5px solid #000;
-    background: #fff;
-}
-
-#month-year-title {
-    margin: 0 10px;
-    font-size: 1.1rem;
-    text-transform: uppercase;
-}
 
 /* ==========================================================================
    3. CONTENEDORES PRINCIPALES (Ancho completo)

@@ -18,81 +18,12 @@ body {
     display: none !important;
 }
 
-h2.titulo-modulo { 
-    text-align: center; 
-    font-size: 18px; 
-    border-bottom: 2px solid #000; 
-    padding-bottom: 10px; 
-    margin-top: 0;
-    flex-grow: 1;
-}
 
 /* ==========================================================================
-   2. CABECERA Y NAVEGACIÓN (NEO-BRUTALISTA)
+   2. CABECERA Y NAVEGACIÓN DE MES
+   La cabecera común (volver, Anterior, periodo y Siguiente) vive en
+   css/cabecera.css; aquí no queda nada de ella.
    ========================================================================== */
-.calendar-header {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-    padding: 10px;
-    width: 100%;
-    background: #6bcb77;
-    border: 3px solid #000;
-    box-shadow: 4px 4px 0px #000;
-    margin-bottom: 15px;
-}
-
-.btn-toggle-brutal {
-    padding: 6px;
-    cursor: pointer;
-    border: 2px solid #000;
-    background: #fff;
-    box-shadow: 2px 2px 0px #000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.btn-toggle-brutal:active {
-    transform: translate(2px, 2px);
-    box-shadow: 0px 0px 0px #000;
-}
-
-.barra-navegacion-mes { 
-    display: flex; 
-    justify-content: space-between; 
-    align-items: center; 
-    margin-bottom: 20px; 
-    gap: 10px;
-}
-
-.cartel-mes-actual { 
-    margin: 0; 
-    border: 3px solid #000; 
-    padding: 8px 15px; 
-    font-size: 14px; 
-    font-weight: bold;
-    text-transform: uppercase;
-    background: #fff;
-    box-shadow: 4px 4px 0px #000;
-    flex-grow: 1;
-    text-align: center;
-}
-
-.btn-nav-brutal { 
-    background: #fff; 
-    border: 3px solid #000; 
-    font-weight: bold;
-    cursor: pointer; 
-    padding: 8px 15px; 
-    box-shadow: 3px 3px 0px #000;
-}
-
-.btn-nav-brutal:active {
-    transform: translate(2px, 2px);
-    box-shadow: 1px 1px 0px #000;
-}
 
 /* ==========================================================================
    3. MAQUETACIÓN DE TABLAS (LAYOUT FIJO NEO-BRUTALISTA)

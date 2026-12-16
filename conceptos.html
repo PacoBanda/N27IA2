@@ -5,27 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Concepto Nomina</title>
     <link rel="stylesheet" href="./css/conceptos.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
     <link rel="stylesheet" href="./css/modal.css" />
   </head>
   <body>
 
-    <div class="calendar-header">
-      <button
-        type="button"
-        class="back-to-menu"
-        aria-label="Volver al menú"
-        title="Volver al menú"
-        onclick="window.location.href = 'main.html'"
-      >
-        <img
-          src="./assets/volver.png"
-          alt="Volver al menú"
-          style="width: 20px; height: 20px"
-        />
-      </button>
-
-      <h2 id="titulo-modulo" class="titulo-modulo">Conceptos Nómina</h2>
-    </div>
+    <div id="cabecera-pantalla"></div>
 
     <div class="table-responsive">
       <table id="tabla-conceptos">
@@ -48,6 +33,15 @@
       ➕ Añadir Concepto
     </button>
 
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "conceptos",
+        columnas: 1,
+        titulo: "Conceptos Nómina",
+        tituloId: "titulo-modulo"
+      });
+    </script>
     <script type="module" src="./js/main.js"></script>
     
   </body>
