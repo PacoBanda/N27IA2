@@ -1,11 +1,12 @@
 /* ==========================================================================
    CABECERA COMÚN DE PANTALLA
    Aspecto único de la cabecera de calendario, categorías, conceptos,
-   nómina y precios. Se reparte en columnas: a la izquierda, siempre,
-   una columna fija para el botón de volver; después, las columnas
-   que declare cada pantalla, iguales (columnas: 1 en categorías,
-   conceptos y precios) o con pesos para que la central sea más
-   ancha (calendario y nómina). Cada pantalla
+   nómina, precios e instrucciones. Se reparte en columnas: a la
+   izquierda, siempre, una columna fija para el botón de volver;
+   después, las columnas que declare cada pantalla, iguales
+   (columnas: 1 en categorías, conceptos, precios e instrucciones)
+   o con pesos para que la central sea más ancha (calendario y
+   nómina). Cada pantalla
    conserva su color con su variante (.cabecera--calendario, etc.).
    ========================================================================== */
 
@@ -63,7 +64,17 @@
     box-shadow: 2px 2px 0px #000;
 }
 
-/* Botón de volver al menú, en su columna fija, igual en las cinco. */
+/* Instrucciones: el cian de su botón en Configuración. Vive dentro
+   de la tarjeta blanca de la página, con el mismo aire que tenía
+   su antigua cabecera antes de las tarjetas de pasos. */
+.cabecera--instrucciones {
+    background: #00d8f6;
+    border-width: 3px;
+    box-shadow: 4px 4px 0px #000000;
+    margin-bottom: 25px;
+}
+
+/* Botón de volver, en su columna fija, igual en todas. */
 .cabecera-pantalla .cabecera-volver {
     display: flex;
     align-items: center;
@@ -138,6 +149,16 @@
     text-transform: uppercase;
 }
 
+/* Instrucciones: título grande, en su columna, sin mezclarse con
+   la flecha de volver; en el móvil se reparte en dos líneas. */
+.cabecera--instrucciones h2.titulo-modulo {
+    font-size: 1.35rem;
+    line-height: 1.25;
+    letter-spacing: 1px;
+    padding: 6px 4px;
+    text-transform: uppercase;
+}
+
 /* Nómina: Anterior, periodo y Siguiente viven en la cabecera.
    El periodo es texto plano sobre el verde, sin caja de botón:
    solo los botones llevan fondo blanco y borde. */
@@ -209,5 +230,9 @@
     .cabecera--nomina .btn-nav-brutal {
         padding: 6px 2px;
         font-size: 12px;
+    }
+
+    .cabecera--instrucciones h2.titulo-modulo {
+        font-size: 1.1rem;
     }
 }

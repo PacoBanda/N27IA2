@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Instrucciones de Uso</title>
+  <link rel="stylesheet" href="./css/cabecera.css">
   <style>
     :root {
       --bg-color: #00D8F6;
@@ -33,35 +34,6 @@
       border-radius: 8px;
       box-shadow: 4px 4px 0px var(--border-color);
       padding: 24px;
-    }
-
-    .calendar-header {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      border-bottom: 3px solid var(--border-color);
-      padding-bottom: 15px;
-      margin-bottom: 25px;
-    }
-
-    .back-to-menu {
-      position: absolute;
-      left: 0;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 4px;
-    }
-
-    .calendar-header h1 {
-      margin: 0;
-      font-size: 1.8rem;
-      text-transform: uppercase;
-      letter-spacing: 1px;
     }
 
     .step-card {
@@ -182,17 +154,9 @@
 <body>
 
   <div class="container">
-    <div class="calendar-header">
-      <button
-        class="back-to-menu"
-        onclick="window.location.href = 'configuracion.html'">
-        <img
-          src="./assets/icono-volver.svg"
-          alt="Volver a configuración"
-          style="width: 20px; height: 20px; display: block;"/>
-      </button>
-      <h1>📖 Guía de Uso del Sistema</h1>
-    </div>
+    <!-- Cabecera común: la flecha de volver va en su columna fija
+         de la izquierda y el título en la suya, sin mezclarse. -->
+    <div id="cabecera-pantalla"></div>
 
     <!-- PASO 1 -->
     <div class="step-card step-1">
@@ -268,5 +232,15 @@
 
   </div>
 
+  <script type="module">
+    import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+    montarCabeceraPantalla({
+      pantalla: "instrucciones",
+      columnas: 1,
+      titulo: "GUÍA DE USO DEL SISTEMA",
+      destinoVolver: "configuracion.html",
+      etiquetaVolver: "Volver a configuración"
+    });
+  </script>
 </body>
 </html>
