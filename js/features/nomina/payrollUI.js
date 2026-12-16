@@ -1,4 +1,9 @@
 // js/features/nomina/payrollUI.js
+// Qué hace este archivo: coordina la pantalla de la nómina. Pide los
+// datos, manda calcular, manda pintar y cierra el mes cuando el
+// usuario lo confirma. El cálculo vive en payrollService.js, el
+// pintado en nominaTabla.js y los datos en payrollRepository.js.
+
 import { showConfirm, showAlert } from "../../shared/modalDialog.js";
 import {
   getCurrentPeriodKey,
@@ -13,285 +18,295 @@ import {
   getFixedPriceForPeriod,
   getVariablePriceForPeriod
 } from "./payrollRepository.js";
+import { pintarNomina } from "./nominaTabla.js";
 
-let activeUid = null;
+// Estado de la pantalla. Solo este archivo lo toca.
+let usuarioActual = null;
 let periodoActual = getCurrentPeriodKey();
-let snapshotNominaActual = { items: [], totales: { bruto: 0, deducciones: 0, neto: 0 } };
-let periodoSnapshotActual = null;
-let cargaEnCurso = false;
-let cerrandoNomina = false;
-let cargaToken = 0;
-let listenersBound = false;
+let fotoNominaActual = {
+  items: [],
+  totales: { bruto: 0, deducciones: 0, neto: 0 }
+};
+let periodoDeLaFoto = null;
+let calculando = false;
+let cerrando = false;
+let botonesConectados = false;
 
-const PERIOD_KEY_PATTERN = /^\d{4}_(0[1-9]|1[0-2])$/;
+// Cada carga lleva un número. Si el usuario cambia de mes mientras
+// una carga va en camino, la respuesta vieja se descarta al llegar.
+let numeroDeCarga = 0;
 
-function isValidPeriodKey(periodKey) {
-  return PERIOD_KEY_PATTERN.test(String(periodKey || ""));
+const FORMATO_PERIODO = /^\d{4}_(0[1-9]|1[0-2])$/;
+
+/**
+ * Qué hace: dice si un periodo tiene el formato AAAA_MM.
+ * Recibe: el periodo.
+ * Devuelve: true si el formato es válido.
+ */
+function esPeriodoValido(periodo) {
+  return FORMATO_PERIODO.test(String(periodo || ""));
 }
 
-function syncControlState() {
-  const busy = cargaEnCurso || cerrandoNomina;
-  ["btn-mes-anterior", "btn-mes-siguiente", "btn-cerrar-nomina"].forEach((id) => {
-    const btn = document.getElementById(id);
-    if (btn) btn.disabled = busy;
-  });
+/**
+ * Qué hace: activa o desactiva los botones según haya trabajo en
+ *           curso, para no cerrar ni cambiar de mes a mitad.
+ * Recibe: nada; mira el estado.
+ * Devuelve: nada.
+ */
+function actualizarBotones() {
+  const ocupado = calculando || cerrando;
+  ["btn-mes-anterior", "btn-mes-siguiente", "btn-cerrar-nomina"].forEach(
+    (id) => {
+      const boton = document.getElementById(id);
+      if (boton) boton.disabled = ocupado;
+    }
+  );
 }
 
-function setCargando(isLoading) {
-  cargaEnCurso = Boolean(isLoading);
-  syncControlState();
+/**
+ * Qué hace: marca si se está calculando y actualiza los botones.
+ * Recibe: true al empezar, false al terminar.
+ * Devuelve: nada.
+ */
+function marcarCalculando(estaCalculando) {
+  calculando = Boolean(estaCalculando);
+  actualizarBotones();
 }
 
-function setCerrando(isClosing) {
-  cerrandoNomina = Boolean(isClosing);
-  syncControlState();
+/**
+ * Qué hace: marca si se está cerrando el mes y actualiza los botones.
+ * Recibe: true al empezar, false al terminar.
+ * Devuelve: nada.
+ */
+function marcarCerrando(estaCerrando) {
+  cerrando = Boolean(estaCerrando);
+  actualizarBotones();
 }
 
-function cloneSnapshot(snapshot) {
-  const totales = snapshot?.totales || {};
+/**
+ * Qué hace: copia la foto de la nómina para guardarla al cerrar, sin
+ *           que cambios posteriores la toquen.
+ * Recibe: la foto actual.
+ * Devuelve: la copia independiente, con totales a cero si faltaban.
+ */
+function copiarFoto(foto) {
   return {
-    items: Array.isArray(snapshot?.items)
-      ? snapshot.items.map((item) => ({ ...item }))
+    items: Array.isArray(foto?.items)
+      ? foto.items.map((linea) => ({ ...linea }))
       : [],
     totales: {
       bruto: 0,
       deducciones: 0,
       neto: 0,
-      ...totales
+      ...(foto?.totales || {})
     }
   };
 }
 
-function toggleCloseButton(isClosed) {
-  const btnCerrar = document.getElementById("btn-cerrar-nomina");
-  if (btnCerrar) {
-    btnCerrar.style.display = isClosed ? "none" : "block";
-    btnCerrar.disabled = isClosed || cargaEnCurso || cerrandoNomina;
+/**
+ * Qué hace: enseña u oculta el botón de cerrar según el mes ya esté
+ *           cerrado o no.
+ * Recibe: true si el mes está cerrado.
+ * Devuelve: nada.
+ */
+function mostrarBotonCerrar(estaCerrado) {
+  const boton = document.getElementById("btn-cerrar-nomina");
+  if (boton) {
+    boton.style.display = estaCerrado ? "none" : "block";
+    boton.disabled = estaCerrado || calculando || cerrando;
   }
 }
 
-function createStandardRow(item) {
-  const tr = document.createElement("tr");
-
-  const tdCod = document.createElement("td");
-  tdCod.textContent = item.codigo || "--";
-
-  const tdName = document.createElement("td");
-  tdName.textContent = item.nombre || "";
-
-  const tdCant = document.createElement("td");
-  tdCant.textContent = Number(item.cantidad || 0).toFixed(1);
-
-  const tdPrecio = document.createElement("td");
-  tdPrecio.textContent = `${Number(item.precio || 0).toFixed(2)} €`;
-
-  const tdSub = document.createElement("td");
-  const strong = document.createElement("strong");
-  strong.textContent = `${Number(item.subtotal || 0).toFixed(2)} €`;
-  tdSub.appendChild(strong);
-
-  tr.append(tdCod, tdName, tdCant, tdPrecio, tdSub);
-  return tr;
-}
-
-function createBaseRow(item) {
-  const tr = document.createElement("tr");
-
-  const tdName = document.createElement("td");
-  tdName.textContent = item.nombre || "";
-
-  const tdSub = document.createElement("td");
-  const strong = document.createElement("strong");
-  strong.textContent = `${Number(item.subtotal || 0).toFixed(2)} €`;
-  tdSub.appendChild(strong);
-
-  tr.append(tdName, tdSub);
-  return tr;
-}
-
-function appendEmptyRowIfNeeded(tbody, colSpan, message) {
-  if (!tbody || tbody.children.length > 0) return;
-  const tr = document.createElement("tr");
-  const td = document.createElement("td");
-  td.colSpan = colSpan;
-  td.className = "no-data";
-  td.textContent = message;
-  tr.appendChild(td);
-  tbody.appendChild(tr);
-}
-
-function renderPayrollTables(snapshot, periodKey, isClosed) {
-  const tbodyDev = document.getElementById("tbody-devengos");
-  const tbodyRet = document.getElementById("tbody-retenciones");
-  const tbodyBase = document.getElementById("tbody-bases");
-
-  if (tbodyDev) tbodyDev.innerHTML = "";
-  if (tbodyRet) tbodyRet.innerHTML = "";
-  if (tbodyBase) tbodyBase.innerHTML = "";
-
-  (snapshot.items || []).forEach((item) => {
-    if (item.clase === "retencion") {
-      tbodyRet?.appendChild(createStandardRow(item));
-    } else if (item.clase === "base") {
-      tbodyBase?.appendChild(createBaseRow(item));
-    } else {
-      tbodyDev?.appendChild(createStandardRow(item));
-    }
-  });
-
-  const bruto = Number(snapshot.totales?.bruto || 0);
-  const deducciones = Number(snapshot.totales?.deducciones || 0);
-  const neto = Number(snapshot.totales?.neto ?? bruto - deducciones);
-
-  const elBruto = document.getElementById("txt-total-bruto");
-  const elDed = document.getElementById("txt-total-deducciones");
-  const elNeto = document.getElementById("txt-total-neto");
-  const elTitulo = document.getElementById("titulo-mes-anio-nomina");
-
-  if (elBruto) elBruto.textContent = `${bruto.toFixed(2)} €`;
-  if (elDed) elDed.textContent = `${deducciones.toFixed(2)} €`;
-  if (elNeto) elNeto.textContent = `${neto.toFixed(2)} €`;
-  if (elTitulo) {
-    const prefix = isClosed ? "PERIODO CERRADO" : "PERIODO";
-    elTitulo.textContent = `${prefix}: ${periodKey.replace("_", "/")}`;
-  }
-
-  appendEmptyRowIfNeeded(
-    tbodyDev,
-    5,
-    isClosed ? "Sin devengos registrados" : "Sin devengos en este periodo"
-  );
-  appendEmptyRowIfNeeded(
-    tbodyRet,
-    5,
-    isClosed ? "Sin retenciones registradas" : "Sin retenciones en este periodo"
-  );
-  appendEmptyRowIfNeeded(
-    tbodyBase,
-    2,
-    isClosed ? "Sin bases registradas" : "Sin bases de cotización"
+/**
+ * Qué hace: busca el precio de cada concepto para el mes: los
+ *           variables en su tabla mensual y los fijos por fecha de
+ *           vigencia, a día 1 del mes calculado.
+ * Recibe: el usuario, los conceptos ordenados y el periodo.
+ * Devuelve: los precios en el mismo orden que los conceptos.
+ */
+async function resolverPrecios(uid, conceptos, periodo) {
+  const [anio, mes] = periodo.split("_");
+  const mesNumero = parseInt(mes, 10);
+  return Promise.all(
+    conceptos.map((concepto) =>
+      concepto.tipo_precio === "Variable"
+        ? getVariablePriceForPeriod(uid, concepto.id, anio, mesNumero)
+        : getFixedPriceForPeriod(uid, concepto.id, `${anio}-${mes}-01`)
+    )
   );
 }
 
-export async function ejecutarMotorCalculo(periodKey = periodoActual) {
-  if (!activeUid) return;
+/**
+ * Qué hace: deja la foto recibida como la actual y la pinta.
+ * Recibe: la foto, el periodo y si el mes está cerrado.
+ * Devuelve: nada.
+ */
+function mostrarFoto(foto, periodo, estaCerrado) {
+  fotoNominaActual = foto;
+  pintarNomina(fotoNominaActual, periodo, estaCerrado);
+  periodoDeLaFoto = periodo;
+  mostrarBotonCerrar(estaCerrado);
+}
 
-  const nextPeriod = String(periodKey || "");
-  if (!isValidPeriodKey(nextPeriod)) {
+/**
+ * Qué hace: carga y calcula la nómina de un periodo. Si el mes está
+ *           cerrado, enseña la foto guardada tal cual, sin recalcular:
+ *           es lo que se pagó. Si está abierto, calcula con los
+ *           datos actuales del diario.
+ * Recibe: el periodo a mostrar; si no se pasa, el actual.
+ * Devuelve: una promesa que termina al pintar o al mostrar el error.
+ */
+export async function ejecutarMotorCalculo(periodo = periodoActual) {
+  if (!usuarioActual) return;
+
+  const periodoPedido = String(periodo || "");
+  if (!esPeriodoValido(periodoPedido)) {
     await showAlert("El periodo de nómina no es válido.", "❌ ERROR");
     return;
   }
 
-  const uid = activeUid;
-  const requestId = ++cargaToken;
-  periodoActual = nextPeriod;
-  periodoSnapshotActual = null;
-  setCargando(true);
+  const uid = usuarioActual;
+  const miCarga = ++numeroDeCarga;
+  periodoActual = periodoPedido;
+  periodoDeLaFoto = null;
+  marcarCalculando(true);
 
-  const requestIsCurrent = () =>
-    requestId === cargaToken &&
-    activeUid === uid &&
-    periodoActual === nextPeriod;
+  // ¿Sigue siendo esta la carga que el usuario está esperando?
+  const sigueVigente = () =>
+    miCarga === numeroDeCarga &&
+    usuarioActual === uid &&
+    periodoActual === periodoPedido;
 
   try {
-    const closedData = await getClosedPayroll(uid, nextPeriod);
-    if (!requestIsCurrent()) return;
+    const nominaCerrada = await getClosedPayroll(uid, periodoPedido);
+    if (!sigueVigente()) return;
 
-    if (closedData) {
-      snapshotNominaActual = {
-        items: closedData.items || [],
-        totales: closedData.totales || { bruto: 0, deducciones: 0, neto: 0 }
-      };
-      renderPayrollTables(snapshotNominaActual, nextPeriod, true);
-      periodoSnapshotActual = nextPeriod;
-      toggleCloseButton(true);
+    if (nominaCerrada) {
+      mostrarFoto(
+        {
+          items: nominaCerrada.items || [],
+          totales: nominaCerrada.totales || {
+            bruto: 0,
+            deducciones: 0,
+            neto: 0
+          }
+        },
+        periodoPedido,
+        true
+      );
       return;
     }
 
-    const [anio, mes] = nextPeriod.split("_");
-    const mesInt = parseInt(mes, 10);
+    const { conceptos: conceptosSinOrdenar, valoresTotales } =
+      await getPayrollInputs(uid, periodoPedido);
+    if (!sigueVigente()) return;
 
-    const { conceptos: rawConceptos, valoresTotales } = await getPayrollInputs(
+    const conceptos = sortPayrollConcepts(conceptosSinOrdenar);
+    const preciosResueltos = await resolverPrecios(
       uid,
-      nextPeriod
+      conceptos,
+      periodoPedido
     );
-    if (!requestIsCurrent()) return;
+    if (!sigueVigente()) return;
 
-    const conceptos = sortPayrollConcepts(rawConceptos);
-
-    const preciosResueltos = await Promise.all(
-      conceptos.map((c) =>
-        c.tipo_precio === "Variable"
-          ? getVariablePriceForPeriod(uid, c.id, anio, mesInt)
-          : getFixedPriceForPeriod(uid, c.id, `${anio}-${mes}-01`)
-      )
-    );
-    if (!requestIsCurrent()) return;
-
-    const nextSnapshot = calculatePayrollSnapshot({
-      periodKey: nextPeriod,
+    const fotoCalculada = calculatePayrollSnapshot({
+      periodKey: periodoPedido,
       conceptos,
       valoresTotales,
       preciosResueltos
     });
-    if (!requestIsCurrent()) return;
+    if (!sigueVigente()) return;
 
-    snapshotNominaActual = nextSnapshot;
-    renderPayrollTables(snapshotNominaActual, nextPeriod, false);
-    periodoSnapshotActual = nextPeriod;
-    toggleCloseButton(false);
-  } catch (err) {
-    if (!requestIsCurrent()) return;
+    mostrarFoto(fotoCalculada, periodoPedido, false);
+  } catch (error) {
+    if (!sigueVigente()) return;
     await showAlert(
-      err?.message || "Error al calcular la nómina del periodo.",
+      error?.message || "Error al calcular la nómina del periodo.",
       "❌ ERROR"
     );
   } finally {
-    if (requestId === cargaToken) {
-      setCargando(false);
+    if (miCarga === numeroDeCarga) {
+      marcarCalculando(false);
     }
   }
 }
 
-async function handleClosePayroll() {
-  if (!activeUid || cerrandoNomina) return;
-
-  if (cargaEnCurso) {
+/**
+ * Qué hace: comprueba que se puede cerrar el mes: que no se esté
+ *           calculando y que la foto en pantalla sea de este periodo.
+ * Recibe: el periodo que se quiere cerrar.
+ * Devuelve: true si se puede; si no, avisa al usuario y devuelve false.
+ */
+async function sePuedeCerrar(periodoCierre) {
+  if (calculando) {
     await showAlert(
       "Espera a que termine el cálculo de la nómina antes de cerrarla.",
       "⏳ CÁLCULO EN CURSO"
     );
-    return;
+    return false;
   }
 
-  const uid = activeUid;
-  const periodoCierre = periodoActual;
-  const snapshotCierre = cloneSnapshot(snapshotNominaActual);
-
-  if (periodoSnapshotActual !== periodoCierre) {
+  if (periodoDeLaFoto !== periodoCierre) {
     await showAlert(
       "La nómina de este periodo todavía no está calculada. Espera a que termine la carga.",
       "⚠️ NÓMINA NO DISPONIBLE"
     );
-    return;
+    return false;
   }
 
-  setCerrando(true);
-  try {
-    const periodoFormateado = periodoCierre.replace("_", "/");
-    const confirmed = await showConfirm(
-      `¿Cerrar nómina de ${periodoFormateado}? Los datos serán inmutables, aunque cambies datos en el calendario.`,
-      "⚠️ CERRAR NÓMINA"
-    );
-    if (!confirmed) return;
+  return true;
+}
 
-    if (
-      !activeUid ||
-      activeUid !== uid ||
-      cargaEnCurso ||
-      periodoActual !== periodoCierre ||
-      periodoSnapshotActual !== periodoCierre
-    ) {
+/**
+ * Qué hace: pide confirmación para cerrar el mes, explicando que la
+ *           foto guardada no cambiará aunque luego se toque el diario.
+ * Recibe: el periodo a cerrar.
+ * Devuelve: true si el usuario confirma.
+ */
+async function confirmarCierre(periodoCierre) {
+  const periodoBonito = periodoCierre.replace("_", "/");
+  return showConfirm(
+    `¿Cerrar nómina de ${periodoBonito}? Los datos serán inmutables, aunque cambies datos en el calendario.`,
+    "⚠️ CERRAR NÓMINA"
+  );
+}
+
+/**
+ * Qué hace: comprueba que nada cambió mientras el usuario decidía:
+ *           mismo usuario, mismo periodo y sin cálculo en curso.
+ * Recibe: el usuario y el periodo del cierre.
+ * Devuelve: true si todo sigue igual.
+ */
+function nadaHaCambiado(uid, periodoCierre) {
+  return (
+    usuarioActual === uid &&
+    !calculando &&
+    periodoActual === periodoCierre &&
+    periodoDeLaFoto === periodoCierre
+  );
+}
+
+/**
+ * Qué hace: cierra la nómina del mes guardando su foto. Si ya estaba
+ *           cerrada, avisa y enseña la guardada. Al terminar bien,
+ *           recarga el periodo para mostrarlo como cerrado.
+ * Recibe: nada; usa el estado de la pantalla.
+ * Devuelve: una promesa que termina al cerrar, cancelar o fallar.
+ */
+async function cerrarNomina() {
+  if (!usuarioActual || cerrando) return;
+
+  const uid = usuarioActual;
+  const periodoCierre = periodoActual;
+  const fotoCierre = copiarFoto(fotoNominaActual);
+
+  if (!(await sePuedeCerrar(periodoCierre))) return;
+
+  marcarCerrando(true);
+  try {
+    if (!(await confirmarCierre(periodoCierre))) return;
+
+    if (!nadaHaCambiado(uid, periodoCierre)) {
       await showAlert(
         "El periodo o los datos han cambiado. Vuelve a revisar la nómina antes de cerrarla.",
         "⚠️ CIERRE CANCELADO"
@@ -300,82 +315,90 @@ async function handleClosePayroll() {
     }
 
     await saveClosedPayroll(uid, periodoCierre, {
-      ...snapshotCierre,
+      ...fotoCierre,
       fechaCierre: new Date().toISOString(),
       periodo: periodoCierre
     });
 
-    if (periodoActual === periodoCierre && activeUid === uid) {
+    if (periodoActual === periodoCierre && usuarioActual === uid) {
       await ejecutarMotorCalculo(periodoCierre);
     }
-  } catch (err) {
-    if (err?.code === "PAYROLL_ALREADY_CLOSED") {
+  } catch (error) {
+    if (error?.code === "PAYROLL_ALREADY_CLOSED") {
       await showAlert(
         "La nómina de este periodo ya estaba cerrada. No se ha vuelto a guardar.",
         "⚠️ NÓMINA YA CERRADA"
       );
-      if (periodoActual === periodoCierre && activeUid === uid) {
+      if (periodoActual === periodoCierre && usuarioActual === uid) {
         await ejecutarMotorCalculo(periodoCierre);
       }
       return;
     }
 
-    await showAlert(
-      err?.message || "No se pudo cerrar la nómina.",
-      "❌ ERROR"
-    );
+    await showAlert(error?.message || "No se pudo cerrar la nómina.", "❌ ERROR");
   } finally {
-    setCerrando(false);
+    marcarCerrando(false);
   }
 }
 
-function bindEvents() {
-  if (listenersBound) return;
-  listenersBound = true;
+/**
+ * Qué hace: conecta los botones de mes anterior, mes siguiente y
+ *           cerrar nómina. Solo se conectan una vez.
+ * Recibe: nada.
+ * Devuelve: nada.
+ */
+function conectarBotones() {
+  if (botonesConectados) return;
+  botonesConectados = true;
 
   const navegarPeriodo = (delta) => {
-    if (cargaEnCurso || cerrandoNomina) return;
+    if (calculando || cerrando) return;
     void ejecutarMotorCalculo(shiftPeriodKey(periodoActual, delta));
   };
 
   document
     .getElementById("btn-mes-anterior")
     ?.addEventListener("click", () => navegarPeriodo(-1));
-
   document
     .getElementById("btn-mes-siguiente")
     ?.addEventListener("click", () => navegarPeriodo(1));
-
   document
     .getElementById("btn-cerrar-nomina")
-    ?.addEventListener("click", handleClosePayroll);
+    ?.addEventListener("click", cerrarNomina);
 }
 
+/**
+ * Qué hace: pone en marcha la pantalla de la nómina para un usuario
+ *           y carga el mes actual.
+ * Recibe: el identificador del usuario conectado.
+ * Devuelve: una función para apagar la pantalla al salir o cerrar
+ *           sesión. Si no estamos en la pantalla, una función vacía.
+ */
 export function initPayrollUI(uid) {
-  const hasPayrollTable = Boolean(document.getElementById("tbody-devengos"));
-  if (!hasPayrollTable || !uid) {
+  const estamosEnNomina = Boolean(document.getElementById("tbody-devengos"));
+  if (!estamosEnNomina || !uid) {
     return () => {};
   }
 
-  activeUid = uid;
+  usuarioActual = uid;
   periodoActual = getCurrentPeriodKey();
-  cargaToken += 1;
-  cargaEnCurso = false;
-  cerrandoNomina = false;
-  periodoSnapshotActual = null;
-  snapshotNominaActual = {
+  numeroDeCarga += 1;
+  calculando = false;
+  cerrando = false;
+  periodoDeLaFoto = null;
+  fotoNominaActual = {
     items: [],
     totales: { bruto: 0, deducciones: 0, neto: 0 }
   };
 
-  bindEvents();
-  syncControlState();
+  conectarBotones();
+  actualizarBotones();
   void ejecutarMotorCalculo(periodoActual);
 
   return () => {
-    activeUid = null;
-    cargaToken += 1;
-    cargaEnCurso = false;
-    cerrandoNomina = false;
+    usuarioActual = null;
+    numeroDeCarga += 1;
+    calculando = false;
+    cerrando = false;
   };
 }

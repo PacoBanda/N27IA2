@@ -184,12 +184,25 @@ function ponerMensajesVacios(tablas, estaCerrado) {
 }
 
 /**
+ * Qué hace: pone el fondo de toda la pantalla en tono apagado si el
+ *           mes está cerrado, para que se note de un vistazo sin leer
+ *           la cabecera, y lo devuelve a blanco si está abierto.
+ * Recibe: true si el mes está cerrado.
+ * Devuelve: nada; el color vive en css/nomina.css, clase
+ *           «nomina-cerrada» sobre el cuerpo de la página.
+ */
+function pintarFondoSegunCierre(estaCerrado) {
+  document.body?.classList.toggle("nomina-cerrada", Boolean(estaCerrado));
+}
+
+/**
  * Qué hace: pinta la nómina completa en pantalla.
  * Recibe: la foto de la nómina (líneas y totales), el periodo y si
  *         el mes está cerrado.
  * Devuelve: nada; deja la pantalla pintada.
  */
 export function pintarNomina(fotoNomina, periodo, estaCerrado) {
+  pintarFondoSegunCierre(estaCerrado);
   const tablas = buscarTablas();
   vaciarTablas(tablas);
   repartirLineas(tablas, fotoNomina.items);

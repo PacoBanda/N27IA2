@@ -12,6 +12,23 @@ body {
     color: #000; 
     background-color: #fff;
     width: 100%;
+    transition: background-color 0.2s ease;
+}
+
+/* Mes cerrado: fondo general grisáceo apagado, claramente distinto
+   del blanco de un mes abierto, para que se note sin leer la
+   cabecera. Las tablas, la cabecera verde y el NETO amarillo
+   conservan su color y se siguen leyendo igual. La clase la pone
+   pintarNomina en nominaTabla.js. */
+body.nomina-cerrada {
+    background-color: #ccd3db;
+    min-height: 100dvh;
+}
+
+/* Que también el hueco de fuera del cuerpo (rebote al hacer scroll)
+   lleve el mismo tono en un mes cerrado. */
+html:has(body.nomina-cerrada) {
+    background-color: #ccd3db;
 }
 
 .hidden {
