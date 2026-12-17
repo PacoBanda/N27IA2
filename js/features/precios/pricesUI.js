@@ -6,9 +6,14 @@
 // en pricesRepository.js.
 
 import { showConfirm, showAlert } from "../../shared/modalDialog.js";
-import { parseNumericPrice } from "./pricesService.js";
 import {
-  isValidIsoDate,
+  parseNumericPrice,
+  normalizarMesVigencia,
+  mesDeVigencia,
+  etiquetaMesVigencia,
+  buscarColumnaDelMismoMes
+} from "./pricesService.js";
+import {
   subscribeConceptsForPrices,
   subscribeFixedPrices,
   subscribeVariablePrices,
@@ -78,22 +83,37 @@ export function renderPreciosVariables() {
 }
 
 /**
- * Qué hace: cambia la fecha de vigencia de una columna de precios
- *           fijos, avisando si la fecha no vale y bloqueando la
- *           columna mientras se mueve.
- * Recibe: la casilla de fecha que cambió.
+ * Qué hace: cambia el mes de vigencia de una columna de precios
+ *           fijos. Solo se eligen mes y año; por dentro se guarda
+ *           el día 1. Avisa si ese mes ya tiene columna.
+ * Recibe: el selector de mes que cambió.
  * Devuelve: una promesa que termina al mover o al avisar.
  */
 async function cambiarFechaColumna(casillaFecha) {
   const oldId = casillaFecha.dataset.oldId;
-  const newId = String(casillaFecha.value || "").trim();
-  if (!oldId || oldId === newId) return;
+  const newId = normalizarMesVigencia(casillaFecha.value);
+  if (!oldId) return;
 
-  if (!isValidIsoDate(newId)) {
-    casillaFecha.value = oldId;
+  if (!newId) {
+    casillaFecha.value = mesDeVigencia(oldId) || "";
     await showAlert(
-      "Introduce una fecha válida con formato AAAA-MM-DD.",
-      "⚠️ FECHA NO VÁLIDA"
+      "Elige un mes y un año válidos para la entrada en vigor.",
+      "⚠️ MES NO VÁLIDO"
+    );
+    return;
+  }
+
+  if (mesDeVigencia(oldId) === mesDeVigencia(newId)) {
+    casillaFecha.value = mesDeVigencia(oldId);
+    return;
+  }
+
+  if (buscarColumnaDelMismoMes(columnasFijas, newId, oldId)) {
+    casillaFecha.value = mesDeVigencia(oldId) || "";
+    await showAlert(
+      `Ya existe una columna de precios para ${etiquetaMesVigencia(newId)}. ` +
+        "Cada mes solo puede tener una columna.",
+      "⚠️ MES REPETIDO"
     );
     return;
   }
@@ -150,7 +170,7 @@ async function guardarPrecioVariable(casilla) {
 
 /**
  * Qué hace: atiende cualquier cambio en las tablas según la casilla:
- *           fecha de columna, precio fijo o precio variable.
+ *           mes de columna, precio fijo o precio variable.
  * Recibe: el evento de cambio.
  * Devuelve: una promesa que termina al guardar o al avisar del error.
  */
@@ -223,21 +243,41 @@ function alternarBloqueFijo() {
 }
 
 /**
- * Qué hace: añade una columna de precios fijos con la fecha de hoy,
- *           que luego se puede cambiar en su casilla. Un doble toque
- *           no crea dos columnas.
+ * Qué hace: añade una columna de precios fijos para el mes y año
+ *           elegidos en el selector. Por dentro entra en vigor el
+ *           día 1. Avisa si ese mes ya tiene columna y un doble
+ *           toque no crea dos columnas.
  * Recibe: nada.
  * Devuelve: una promesa que termina al crear o al avisar del error.
  */
 async function anadirColumnaFija() {
   if (!usuarioActual || creandoColumnaFija) return;
   const btnAdd = document.getElementById("btnAñadirFijo");
-  const fechaDefault = new Date().toISOString().split("T")[0];
+  const selectorMes = document.getElementById("mes-nueva-columna-fija");
+  const fechaVigor = normalizarMesVigencia(selectorMes?.value);
+
+  if (!fechaVigor) {
+    await showAlert(
+      "Elige primero el mes y el año en que entrarán en vigor los precios.",
+      "⚠️ MES NO VÁLIDO"
+    );
+    selectorMes?.focus();
+    return;
+  }
+
+  if (buscarColumnaDelMismoMes(columnasFijas, fechaVigor)) {
+    await showAlert(
+      `Ya existe una columna de precios para ${etiquetaMesVigencia(fechaVigor)}. ` +
+        "Cada mes solo puede tener una columna.",
+      "⚠️ MES REPETIDO"
+    );
+    return;
+  }
 
   creandoColumnaFija = true;
   if (btnAdd) btnAdd.disabled = true;
   try {
-    await createFixedPriceColumn(usuarioActual, fechaDefault);
+    await createFixedPriceColumn(usuarioActual, fechaVigor);
   } catch (err) {
     await showAlert(
       err?.message || "No se pudo añadir la columna de precios fijos.",
@@ -312,6 +352,11 @@ export function initPricesUI(uid, year = null) {
   );
   if (!hayTablas || !uid) {
     return () => {};
+  }
+
+  const selectorMes = document.getElementById("mes-nueva-columna-fija");
+  if (selectorMes && !selectorMes.value) {
+    selectorMes.value = mesDeVigencia(new Date().toISOString());
   }
 
   cancelarEscuchas();

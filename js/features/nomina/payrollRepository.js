@@ -15,7 +15,7 @@ import {
   limit
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
 
-const DATE_ISO_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+import { limiteFinDeMesVigencia } from "../precios/pricesService.js";
 
 /**
  * Qué hace: busca la foto guardada de un mes cerrado.
@@ -76,20 +76,22 @@ export async function getPayrollInputs(uid, periodKey) {
 }
 
 /**
- * Qué hace: busca el precio fijo vigente de un concepto en una
- *           fecha: el último precio cuya fecha de vigencia sea
- *           anterior o igual a esa fecha.
- * Recibe: el usuario, el concepto y la fecha AAAA-MM-DD.
+ * Qué hace: busca el precio fijo vigente de un concepto en un mes:
+ *           la última columna cuyo mes de vigencia sea ese mes o
+ *           uno anterior. Una columna antigua guardada a mitad de
+ *           mes cuenta para todo su mes, nunca deja el mes a cero.
+ * Recibe: el usuario, el concepto y una fecha del periodo.
  * Devuelve: el precio, o 0 si aún no hay ninguno vigente.
  */
 export async function getFixedPriceForPeriod(uid, conceptId, periodDateStr) {
-  if (!uid || !conceptId || !DATE_ISO_PATTERN.test(String(periodDateStr || ""))) {
+  const limiteMes = limiteFinDeMesVigencia(periodDateStr);
+  if (!uid || !conceptId || !limiteMes) {
     return 0;
   }
 
   const q = query(
     collection(db, "usuarios", uid, "PreciosFijos"),
-    where("fechaVigor", "<=", periodDateStr),
+    where("fechaVigor", "<=", limiteMes),
     orderBy("fechaVigor", "desc"),
     limit(1)
   );

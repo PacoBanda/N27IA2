@@ -1,8 +1,73 @@
 // js/features/precios/pricesService.js
 // Qué hace este archivo: los datos puros de los precios. Separar
-// conceptos de precio fijo y variable, ordenar las columnas por
-// fecha, montar la matriz de meses y limpiar un precio escrito.
-// No toca pantalla ni Firestore.
+// conceptos de precio fijo y variable, tratar la vigencia por mes
+// y año, ordenar las columnas, montar la matriz de meses y limpiar
+// un precio escrito. No toca pantalla ni Firestore.
+
+const MESES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+];
+const PATRON_MES = /^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
+
+/**
+ * Qué hace: convierte un mes AAAA-MM o una fecha antigua
+ *           AAAA-MM-DD en la vigencia interna del día 1.
+ * Recibe: el mes o la fecha como texto.
+ * Devuelve: AAAA-MM-01, o null si no es un mes válido.
+ */
+export function normalizarMesVigencia(valor) {
+  const coincidencia = PATRON_MES.exec(String(valor || "").trim());
+  return coincidencia ? `${coincidencia[1]}-${coincidencia[2]}-01` : null;
+}
+
+/**
+ * Qué hace: se queda con el mes y el año de una vigencia, también
+ *           si una columna antigua guarda un día distinto del 1.
+ * Recibe: el mes o la fecha como texto.
+ * Devuelve: AAAA-MM, o null si no es un mes válido.
+ */
+export function mesDeVigencia(valor) {
+  const normalizada = normalizarMesVigencia(valor);
+  return normalizada ? normalizada.slice(0, 7) : null;
+}
+
+/**
+ * Qué hace: escribe un mes de vigencia en claro para avisos.
+ * Recibe: el mes o la fecha como texto.
+ * Devuelve: por ejemplo, «diciembre de 2026».
+ */
+export function etiquetaMesVigencia(valor) {
+  const mes = mesDeVigencia(valor);
+  if (!mes) return String(valor || "");
+  return `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+}
+
+/**
+ * Qué hace: busca otra columna que ya ocupe el mismo mes, aunque
+ *           una columna antigua tenga un día distinto del 1.
+ * Recibe: las columnas, el mes buscado y la columna a excluir.
+ * Devuelve: la columna repetida, o null si el mes está libre.
+ */
+export function buscarColumnaDelMismoMes(columnas = [], valor, idExcluido = null) {
+  const mes = mesDeVigencia(valor);
+  if (!mes) return null;
+  return columnas.find(
+    (columna) => columna.id !== idExcluido && mesDeVigencia(columna.id) === mes
+  ) || null;
+}
+
+/**
+ * Qué hace: da el límite superior para buscar en Firestore la
+ *           vigencia de un mes, incluyendo columnas antiguas con
+ *           cualquier día de ese mes y excluyendo el mes siguiente.
+ * Recibe: una fecha o mes del periodo.
+ * Devuelve: AAAA-MM-31, o null si el periodo no vale.
+ */
+export function limiteFinDeMesVigencia(valor) {
+  const mes = mesDeVigencia(valor);
+  return mes ? `${mes}-31` : null;
+}
 
 /**
  * Qué hace: se queda con los conceptos de precio fijo.
@@ -23,15 +88,19 @@ export function getVariableConcepts(concepts = []) {
 }
 
 /**
- * Qué hace: ordena las columnas de precios fijos por su fecha de
- *           vigencia, de la más antigua a la más nueva.
+ * Qué hace: ordena las columnas de precios fijos por su mes de
+ *           vigencia, de la más antigua a la más nueva. Si dos
+ *           columnas antiguas comparten mes, manda su fecha exacta.
  * Recibe: las columnas.
  * Devuelve: una lista nueva ordenada, sin tocar la original.
  */
 export function sortFixedPriceDocs(fixedDocs = []) {
-  return [...fixedDocs].sort((a, b) =>
-    String(a.id || "").localeCompare(String(b.id || ""))
-  );
+  return [...fixedDocs].sort((a, b) => {
+    const mesA = mesDeVigencia(a.id) || String(a.id || "");
+    const mesB = mesDeVigencia(b.id) || String(b.id || "");
+    return mesA.localeCompare(mesB) ||
+      String(a.id || "").localeCompare(String(b.id || ""));
+  });
 }
 
 /**

@@ -8,13 +8,15 @@ import {
   getFixedConcepts,
   getVariableConcepts,
   sortFixedPriceDocs,
-  buildVariableMatrix
+  buildVariableMatrix,
+  mesDeVigencia,
+  etiquetaMesVigencia
 } from "./pricesService.js";
 
 /**
  * Qué hace: pinta la tabla de precios fijos: una fila por concepto
- *           y una columna por fecha de vigencia, con su casilla de
- *           fecha y su botón de eliminar columna.
+ *           y una columna por mes de vigencia, con su selector de
+ *           mes y año y su botón de eliminar columna.
  * Recibe: los conceptos, las columnas y qué columnas están en
  *         operación (deshabilitadas mientras se mueven o borran).
  * Devuelve: nada; deja la tabla pintada.
@@ -36,11 +38,14 @@ export function pintarPreciosFijos(listaConceptos, fixedPriceDocs, columnasEnOpe
     const th = document.createElement("th");
 
     const dateInput = document.createElement("input");
-    dateInput.type = "date";
+    dateInput.type = "month";
     dateInput.className = "input-fecha-columna";
-    dateInput.setAttribute("aria-label", `Fecha de vigor ${docItem.id}`);
+    dateInput.setAttribute(
+      "aria-label",
+      `Mes de entrada en vigor: ${etiquetaMesVigencia(docItem.id)}`
+    );
     dateInput.dataset.oldId = docItem.id;
-    dateInput.value = docItem.id;
+    dateInput.value = mesDeVigencia(docItem.id) || "";
     dateInput.disabled = columnasEnOperacion.has(docItem.id);
 
     const delBtn = document.createElement("button");
@@ -74,7 +79,7 @@ export function pintarPreciosFijos(listaConceptos, fixedPriceDocs, columnasEnOpe
       input.className = "input-valor-fijo";
       input.setAttribute(
         "aria-label",
-        `Precio fijo ${concepto.concepto || concepto.id} (${docItem.id})`
+        `Precio fijo ${concepto.concepto || concepto.id} (${etiquetaMesVigencia(docItem.id)})`
       );
       input.dataset.id = docItem.id;
       input.dataset.concepto = concepto.id;

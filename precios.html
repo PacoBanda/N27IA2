@@ -15,13 +15,17 @@
     <div class="seccion-precio hidden" id="bloque-fijo">
       <div class="cabecera-seccion">
         <div class="banner-titulo fijo">PRECIOS FIJOS (CONVENIO)</div>
-        <button
-          type="button"
-          id="btnAñadirFijo"
-          class="btn-toggle-brutal btn-anadir-fijo"
-        >
-          ➕ Añadir Fecha
-        </button>
+        <div class="nueva-columna-fija">
+          <label for="mes-nueva-columna-fija">Mes de entrada en vigor</label>
+          <input type="month" id="mes-nueva-columna-fija" />
+          <button
+            type="button"
+            id="btnAñadirFijo"
+            class="btn-toggle-brutal btn-anadir-fijo"
+          >
+            ➕ Añadir mes
+          </button>
+        </div>
       </div>
 
       <div class="contenedor-tabla-horizontal">

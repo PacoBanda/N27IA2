@@ -161,6 +161,26 @@ body {
 /* ==========================================================================
    5. COMPONENTES INTERACTIVOS INTERNOS (INPUTS Y ACCIONES)
    ========================================================================== */
+.nueva-columna-fija {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nueva-columna-fija label {
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.nueva-columna-fija input[type="month"] {
+  border: 2px solid #000;
+  padding: 5px 7px;
+  font-weight: bold;
+  background: #fff;
+}
+
 #btnAñadirFijo.btn-anadir-fijo {
   width: auto;
   max-width: none;
@@ -211,7 +231,7 @@ td:hover .input-matriz-var {
 }
 
 .input-fecha-columna {
-  width: 110px;
+  width: 128px;
   font-size: 9px;
   padding: 1px 2px;
   border: 1.5px solid #000;
@@ -261,7 +281,27 @@ input[type="number"] {
     text-align: center;
   }
 
-  #btnAñadirFijo.btn-anadir-fijo {
+  .nueva-columna-fija {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nueva-columna-fija label {
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.nueva-columna-fija input[type="month"] {
+  border: 2px solid #000;
+  padding: 5px 7px;
+  font-weight: bold;
+  background: #fff;
+}
+
+#btnAñadirFijo.btn-anadir-fijo {
     width: 100%;
     text-align: center;
     padding: 10px;
