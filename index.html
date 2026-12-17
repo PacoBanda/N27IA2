@@ -5,16 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Icono de la pestaña: la brújula de la Guía. -->
     <link rel="icon" type="image/svg+xml" href="assets/icono-guia.svg" />
-    <title>nominaweb — Acceso</title>
+    <title>MyJornal — Acceso</title>
     <link rel="stylesheet" href="./css/base.css" />
-    <link rel="stylesheet" href="./css/login.css" />
+    <link rel="stylesheet" href="./css/features/login.css" />
     <link rel="stylesheet" href="./css/modal.css" />
   </head>
   <body>
     <div id="app-container">
       <div id="auth-screen" class="card">
-        <h1 id="auth-title">Bienvenido</h1>
-        
+        <!-- Identidad de la app: primero el diario y, solo si se
+             quiere, después la nómina calculada. -->
+        <div class="marca-app">
+          <img
+            src="assets/icono-guia.svg"
+            class="marca-app-icono"
+            alt=""
+          />
+          <h1 class="marca-app-nombre">MyJornal</h1>
+          <p class="marca-app-frase">
+            Tu diario de turnos. Y si quieres, tu nómina calculada.
+          </p>
+        </div>
+
+        <h2 id="auth-title">Bienvenido</h2>
+
         <form id="auth-form">
           <input 
             type="text" 

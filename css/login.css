@@ -24,8 +24,33 @@ body {
     text-align: center;
 }
 
+/* Nombre y frase de MyJornal en la pantalla de acceso. */
+.marca-app {
+    margin-bottom: 24px;
+}
+
+.marca-app-icono {
+    width: 56px;
+    height: 56px;
+}
+
+.marca-app-nombre {
+    font-size: 44px;
+    line-height: 1;
+    font-weight: 800;
+    color: #000000;
+    margin: 8px 0;
+}
+
+.marca-app-frase {
+    font-size: 17px;
+    line-height: 1.4;
+    color: #3c4043;
+    margin: 0;
+}
+
 #auth-title {
-    font-size: 32px;
+    font-size: 26px;
     font-weight: 800;
     color: #000000;
     margin-bottom: 20px;
