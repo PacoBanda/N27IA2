@@ -1,13 +1,15 @@
 // js/features/login/authService.js
 // Qué hace este archivo: es la única puerta entre la pantalla de
 // acceso y Firebase Auth. Escucha la sesión, entra, registra,
-// reenvía la verificación y cierra sesión. No pinta nada: la
-// pantalla vive en loginUI.js.
+// reenvía la verificación, envía el correo para recuperar la
+// contraseña y cierra sesión. No pinta nada: la pantalla vive en
+// loginUI.js.
 import {
     onAuthStateChanged,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
     sendEmailVerification,
+    sendPasswordResetEmail,
     signOut
 } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-auth.js";
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
@@ -116,6 +118,19 @@ export async function resendVerificationEmail(email, password) {
     } finally {
         await cerrarSesionSinRuido();
     }
+}
+
+/**
+ * Qué hace: pide a Firebase que envíe a ese correo el enlace para
+ *           poner una contraseña nueva. No hace falta saber la
+ *           contraseña actual ni estar dentro de la app: el enlace
+ *           del correo es la prueba de que el correo es suyo.
+ * Recibe: el correo escrito en el formulario.
+ * Devuelve: una promesa que termina al enviar. Si algo falla, da
+ *           el error de Firebase para que la pantalla lo traduzca.
+ */
+export async function resetPasswordWithEmail(email) {
+    await sendPasswordResetEmail(auth, email);
 }
 
 /**

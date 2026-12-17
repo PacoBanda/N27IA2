@@ -58,12 +58,14 @@ button#main-btn {
 }
 
 button#main-btn:disabled,
+#forgot-password-btn:disabled,
 #resend-email-btn:disabled {
     opacity: 0.65;
     cursor: not-allowed;
 }
 
 #toggle-auth-btn,
+#forgot-password-btn,
 #resend-email-btn {
     display: inline-block;
     margin-top: 15px;

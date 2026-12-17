@@ -37,3 +37,16 @@ export function mensajeErrorAcceso(error, mensajeAlternativo) {
   }
   return mensajeAlternativo || "Ha ocurrido un error inesperado. Inténtalo de nuevo.";
 }
+
+/**
+ * Qué hace: dice si el error es que no existe cuenta con ese
+ *           correo. Al recuperar la contraseña no se enseña este
+ *           error tal cual: se da el mismo aviso que si el correo
+ *           se hubiera enviado, para no revelar qué correos
+ *           tienen cuenta y cuáles no.
+ * Recibe: el error ocurrido.
+ * Devuelve: true solo si Firebase dice que la cuenta no existe.
+ */
+export function esCuentaNoEncontrada(error) {
+  return error?.code === "auth/user-not-found";
+}

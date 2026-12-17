@@ -1,18 +1,20 @@
 // js/features/login/loginUI.js
 // Qué hace este archivo: maneja la pantalla de acceso: entrar,
-// registrarse, reenviar la verificación y cerrar sesión desde el
-// menú. Hablar con Firebase es trabajo de authService.js y
-// traducir sus errores, de erroresAcceso.js. Aquí solo se
+// registrarse, reenviar la verificación, recuperar la contraseña
+// y cerrar sesión desde el menú. Hablar con Firebase es trabajo
+// de authService.js y traducir sus errores, de erroresAcceso.js.
+// Aquí solo se
 // coordina lo que el usuario toca y lo que se le enseña.
 
 import {
   loginWithEmail,
   registerWithEmail,
   resendVerificationEmail,
+  resetPasswordWithEmail,
   logoutUser,
   reloadAndCheckVerified
 } from "./authService.js";
-import { mensajeErrorAcceso } from "./erroresAcceso.js";
+import { mensajeErrorAcceso, esCuentaNoEncontrada } from "./erroresAcceso.js";
 import { showAlert } from "../../shared/modalDialog.js";
 
 // Cómo desconectar los botones de la vez anterior, para no
@@ -35,6 +37,7 @@ function buscarPiezasAcceso() {
     campoEmail: document.getElementById("email"),
     campoPassword: document.getElementById("password"),
     formulario: document.getElementById("auth-form"),
+    botonRecuperar: document.getElementById("forgot-password-btn"),
     botonReenviar: document.getElementById("resend-email-btn"),
     botonSalir: document.getElementById("logout-btn")
   };
@@ -78,6 +81,7 @@ export function initLoginUI(callbacks = {}) {
   let registrando = false;
   let enviando = false;
   let reenviando = false;
+  let recuperando = false;
 
   // Marca el envío en curso, desactiva el botón y avisa al arranque.
   const marcarEnviando = (valor) => {
@@ -92,6 +96,13 @@ export function initLoginUI(callbacks = {}) {
   const marcarReenviando = (valor) => {
     reenviando = Boolean(valor);
     if (piezas.botonReenviar) piezas.botonReenviar.disabled = reenviando;
+  };
+
+  // Marca la recuperación en curso y desactiva su enlace, para
+  // no enviar dos correos seguidos con doble toque.
+  const marcarRecuperando = (valor) => {
+    recuperando = Boolean(valor);
+    if (piezas.botonRecuperar) piezas.botonRecuperar.disabled = recuperando;
   };
 
   // Pinta título, botón y campo de nombre según entrar o registrarse.
@@ -115,6 +126,11 @@ export function initLoginUI(callbacks = {}) {
     if (piezas.botonReenviar) {
       piezas.botonReenviar.classList.add("hidden");
     }
+    // Recuperar la contraseña solo tiene sentido al entrar,
+    // no mientras se crea la cuenta.
+    if (piezas.botonRecuperar) {
+      piezas.botonRecuperar.classList.toggle("hidden", registrando);
+    }
     if (piezas.campoNombre) {
       piezas.campoNombre.classList.toggle("hidden", !registrando);
       piezas.campoNombre.required = registrando;
@@ -126,7 +142,7 @@ export function initLoginUI(callbacks = {}) {
 
   // Cambia entre entrar y registrarse al tocar el enlace.
   const alCambiarModo = () => {
-    if (enviando || reenviando) return;
+    if (enviando || reenviando || recuperando) return;
     registrando = !registrando;
     pintarModo();
   };
@@ -170,7 +186,7 @@ export function initLoginUI(callbacks = {}) {
   // Atiende el envío: registra o entra, con errores en español.
   const alEnviarFormulario = async (evento) => {
     evento.preventDefault();
-    if (enviando || reenviando) return;
+    if (enviando || reenviando || recuperando) return;
 
     marcarEnviando(true);
     try {
@@ -192,7 +208,7 @@ export function initLoginUI(callbacks = {}) {
 
   // Reenvía la verificación con lo escrito en el formulario.
   const alReenviarVerificacion = async () => {
-    if (enviando || reenviando) return;
+    if (enviando || reenviando || recuperando) return;
 
     const { email, password } = leerFormulario(piezas);
     if (!email || !password) {
@@ -228,6 +244,46 @@ export function initLoginUI(callbacks = {}) {
     }
   };
 
+  // Aviso de recuperación enviada. Es el mismo exista o no la
+  // cuenta, para no revelar qué correos tienen cuenta.
+  const avisarCorreoRecuperacion = () =>
+    showAlert(
+      "Si existe una cuenta con ese correo, te hemos enviado un enlace para poner una contraseña nueva. Revisa tu bandeja de entrada o spam.",
+      "✉️ REVISA TU CORREO"
+    );
+
+  // Pide el correo de recuperación con el correo del formulario.
+  const alRecuperarContrasena = async () => {
+    if (enviando || reenviando || recuperando) return;
+
+    const { email } = leerFormulario(piezas);
+    if (!email) {
+      await showAlert(
+        "Escribe primero tu correo electrónico en el formulario y después pulsa «¿Has olvidado tu contraseña?» para recibir el enlace.",
+        "⚠️ FALTA TU CORREO"
+      );
+      piezas.campoEmail?.focus();
+      return;
+    }
+
+    marcarRecuperando(true);
+    try {
+      await resetPasswordWithEmail(email);
+      await avisarCorreoRecuperacion();
+    } catch (error) {
+      if (esCuentaNoEncontrada(error)) {
+        await avisarCorreoRecuperacion();
+      } else {
+        await showAlert(
+          mensajeErrorAcceso(error, "No se pudo enviar el correo de recuperación."),
+          "❌ ERROR AL RECUPERAR"
+        );
+      }
+    } finally {
+      marcarRecuperando(false);
+    }
+  };
+
   // Cierra sesión desde el menú y avisa al arranque.
   const alCerrarSesion = async () => {
     try {
@@ -245,12 +301,14 @@ export function initLoginUI(callbacks = {}) {
 
   piezas.botonCambiarModo?.addEventListener("click", alCambiarModo);
   piezas.formulario?.addEventListener("submit", alEnviarFormulario);
+  piezas.botonRecuperar?.addEventListener("click", alRecuperarContrasena);
   piezas.botonReenviar?.addEventListener("click", alReenviarVerificacion);
   piezas.botonSalir?.addEventListener("click", alCerrarSesion);
 
   desconectarBotones = () => {
     piezas.botonCambiarModo?.removeEventListener("click", alCambiarModo);
     piezas.formulario?.removeEventListener("submit", alEnviarFormulario);
+    piezas.botonRecuperar?.removeEventListener("click", alRecuperarContrasena);
     piezas.botonReenviar?.removeEventListener("click", alReenviarVerificacion);
     piezas.botonSalir?.removeEventListener("click", alCerrarSesion);
   };
