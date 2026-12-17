@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+    <title>MyJornal — Nómina</title>
+    <link rel="stylesheet" href="./css/nomina.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
+    <link rel="stylesheet" href="./css/modal.css" />
+  </head>
+  <body>
+
+    <div id="cabecera-pantalla"></div>
+
+    <div class="grid-tablas-nomina">
+      <div class="bloque-financiero col-devengos">
+        <div class="banner-subtitulo devengo">
+          ➕ Devengos (Conceptos Salariales)
+        </div>
+        <table id="tabla-devengos">
+          <thead>
+            <tr>
+              <th>Cód.</th>
+              <th>Concepto</th>
+              <th>Cant.</th>
+              <th>Precio</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-devengos"></tbody>
+        </table>
+      </div>
+
+      <div class="bloque-financiero col-retenciones">
+        <div class="banner-subtitulo retencion">
+          ➖ Retenciones y Deducciones
+        </div>
+        <table id="tabla-retenciones">
+          <thead>
+            <tr>
+              <th>Cód.</th>
+              <th>Concepto</th>
+              <th>Cant.</th>
+              <th>Precio</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-retenciones"></tbody>
+        </table>
+      </div>
+
+      <div class="bloque-financiero col-bases">
+        <div class="banner-subtitulo retencion">Bases</div>
+        <table id="tabla-bases">
+          <thead>
+            <tr>
+              <th>Concepto Base</th>
+              <th>Valor</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-bases"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bloque-totales-finales">
+      <div class="tarjeta-total-item">
+        <span>Bruto:</span> <span id="txt-total-bruto">0.00 €</span>
+      </div>
+      <div class="tarjeta-total-item">
+        <span>Deducir:</span> <span id="txt-total-deducciones">0.00 €</span>
+      </div>
+      <div class="tarjeta-total-item neto">
+        <span>NETO:</span> <span id="txt-total-neto">0.00 €</span>
+      </div>
+    </div>
+
+    <button type="button" id="btn-cerrar-nomina" class="btn-brutal-cerrar">
+      🔒 CERRAR NÓMINA
+    </button>
+
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "nomina",
+        columnas: [1, 1.6, 1],
+        titulo: "Cargando...",
+        tituloId: "titulo-mes-anio-nomina",
+        tituloClase: "cartel-mes-actual",
+        botonesAntes: [
+          { id: "btn-mes-anterior", texto: "< Anterior", clase: "btn-nav-brutal" }
+        ],
+        botonesDespues: [
+          { id: "btn-mes-siguiente", texto: "Siguiente >", clase: "btn-nav-brutal" }
+        ]
+      });
+    </script>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

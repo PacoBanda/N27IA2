@@ -1,0 +1,21 @@
+<!-- Favicon de MyJornal: el monograma MJ de Paco sobre una
+     tarjeta redondeada amarilla con borde negro, como los
+     botones de la app, para que se lea en la pestaña. -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="64"
+  height="64"
+  viewBox="0 0 64 64"
+  fill="none"
+  role="img"
+  aria-label="MyJornal"
+>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="#ffd21f" stroke="#111111" stroke-width="4" />
+  <path
+    d="M16 48V16l13 16L42 16v24c0 7-4.5 10.5-11 9.5"
+    stroke="#111111"
+    stroke-width="5.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

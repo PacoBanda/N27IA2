@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+    <title>MyJornal — Precios</title>
+    <link rel="stylesheet" href="./css/precios.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
+    <link rel="stylesheet" href="./css/modal.css" />
+  </head>
+  <body>
+
+    <div id="cabecera-pantalla"></div>
+
+        <p id="cargando-precios" class="aviso-cargando">Cargando…</p>
+
+    <div class="seccion-precio hidden" id="bloque-fijo">
+      <div class="cabecera-seccion">
+        <div class="banner-titulo fijo">PRECIOS FIJOS (CONVENIO)</div>
+        <div class="nueva-columna-fija">
+          <label for="mes-nueva-columna-fija">Mes de entrada en vigor</label>
+          <input type="month" id="mes-nueva-columna-fija" />
+          <button
+            type="button"
+            id="btnAñadirFijo"
+            class="btn-toggle-brutal btn-anadir-fijo"
+          >
+            ➕ Añadir mes
+          </button>
+        </div>
+      </div>
+
+      <div class="contenedor-tabla-horizontal">
+        <table class="tabla-precios" id="Tabla_PrecioFijo">
+          <thead>
+            <tr>
+              <th>Concepto</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyPrecioFijo"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="seccion-precio" id="bloque-variable">
+      <div class="banner-titulo variable">PRECIOS VARIABLES (CONVENIO)</div>
+      <div class="contenedor-tabla-horizontal">
+        <table class="tabla-precios matriz" id="Tabla_PrecioVariable">
+          <thead>
+            <tr>
+              <th>Concepto</th>
+              <th>Ene</th>
+              <th>Feb</th>
+              <th>Mar</th>
+              <th>Abr</th>
+              <th>May</th>
+              <th>Jun</th>
+              <th>Jul</th>
+              <th>Ago</th>
+              <th>Sep</th>
+              <th>Oct</th>
+              <th>Nov</th>
+              <th>Dic</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyPrecioVariable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "precios",
+        columnas: 1,
+        botonesDespues: [
+          { id: "btn-toggle-fijo", texto: "Mostrar/Ocultar Precios Fijos", clase: "btn-toggle-brutal" }
+        ]
+      });
+    </script>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

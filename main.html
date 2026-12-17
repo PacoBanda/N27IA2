@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+    <title>MyJornal — Menú</title>
+    <link rel="stylesheet" href="./css/main.css" />
+  </head>
+  <body>
+    <div id="app-container">
+      <div class="menu-grid">
+        <button class="nav-btn btn-calendario" onclick="window.location.href='calendario.html'">
+          <img src="assets/icono-calendario.svg" class="nav-icon" alt="" /> CALENDARIO
+        </button>
+
+        <button class="nav-btn btn-precios" onclick="window.location.href='precios.html'">
+          <img src="assets/icono-precios.svg" class="nav-icon" alt="" /> PRECIOS
+        </button>
+
+        <button class="nav-btn btn-nomina" onclick="window.location.href='nomina.html'">
+          <img src="assets/icono-nomina.svg" class="nav-icon" alt="" /> NÓMINA
+        </button>
+
+        <button class="nav-btn btn-configuracion" onclick="window.location.href='configuracion.html'">
+          <img src="assets/icono-configuracion.svg" class="nav-icon" alt="" /> CONFIGURACIÓN
+        </button>
+      </div>
+
+      <!-- Correo de la cuenta con la que se ha entrado. -->
+      <p id="correo-cuenta" class="correo-cuenta"></p>
+
+      <button id="logout-btn" class="btn-logout">Cerrar sesión</button>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

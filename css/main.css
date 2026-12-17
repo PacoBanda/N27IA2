@@ -1,0 +1,199 @@
+/* ==========================================================================
+   ESTILOS BASE Y DEL MENÚ PRINCIPAL (BRUTALISTA)
+   ========================================================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background-color: #FFFFFF;
+    color: #000000;
+    margin: 0;
+    /* El menú va centrado en la pantalla, en móvil y en escritorio. */
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#app-container {
+    width: 100%;
+    /* Ancho máximo para que en escritorio no se estire de lado a lado. */
+    max-width: 520px;
+    padding: 12px;
+}
+
+/* Contenedor principal del grid */
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(1, 1fr);
+    gap: 16px;
+}
+
+/* Botón de navegación */
+.nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    border: 3px solid #000000;
+    padding: 20px;
+    /* Botones grandes, cómodos para el dedo. */
+    min-height: 112px;
+    cursor: pointer;
+    font-weight: 800;
+    font-size: 14px;
+    color: #000000;
+    box-shadow: 6px 6px 0px #000000; /* Efecto brutalista */
+    transition: all 0.1s ease;
+    text-transform: uppercase;
+    text-decoration: none;
+}
+
+/* Colores individuales para cada tarjeta */
+.nav-btn.btn-calendario {
+    background-color: #ffe600;
+}
+
+.nav-btn.btn-precios {
+    background-color: #4d96ff;
+}
+
+.nav-btn.btn-nomina {
+    background-color: #6bcb77;
+}
+
+.nav-btn.btn-categorias {
+    background-color: #ff75d8;
+}
+
+.nav-btn.btn-conceptos {
+    background-color: #ff9f43;
+}
+
+.nav-btn.btn-instrucciones {
+    background-color: #00D8F6;
+}
+
+/* Configuración agrupa lo de uso ocasional; la guía vive dentro. */
+.nav-btn.btn-configuracion {
+    background-color: #b388ff;
+}
+
+.nav-btn.btn-guia {
+    background-color: #a7f3d0;
+}
+
+/* Cabecera del submenú de Configuración y de la Guía:
+   flecha de volver a la izquierda y título centrado. */
+.submenu-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.submenu-volver {
+    flex: none;
+    margin-bottom: 0;
+    padding: 12px;
+}
+
+.submenu-volver .icono-volver {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+.submenu-titulo {
+    flex: 1;
+    margin: 0;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+/* Tarjeta de la Guía mientras llega la guía paso a paso. */
+.guia-proximamente {
+    border: 3px solid #000000;
+    background-color: #a7f3d0;
+    box-shadow: 6px 6px 0px #000000;
+    padding: 28px 20px;
+    text-align: center;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.guia-proximamente p {
+    margin: 8px 0;
+}
+
+/* Interacción al pasar el mouse */
+.nav-btn:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 4px 4px 0px #000000;
+}
+
+/* Tamaño de los iconos en el menú */
+.nav-icon {
+    width: 50px;
+    height: 50px;
+    margin-bottom: 10px;
+    pointer-events: none; /* Evita que el SVG interfiera con el clic */
+}
+
+/* Botón de cerrar sesión */
+.btn-logout {
+    width: 100%;
+    margin-top: 30px;
+    padding: 14px;
+    background: #000000;
+    color: #ffffff;
+    border: 3px solid #000000;
+    font-weight: 800;
+    cursor: pointer;
+    text-transform: uppercase;
+}
+
+.btn-logout:hover {
+    background: #ffffff;
+    color: #000000;
+}
+
+/* Botón Volver */
+.back-to-menu {
+    display: flex;
+    align-items: center;
+    background: none;
+    border: 2px solid #000000;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-weight: 800;
+    color: #000000;
+    margin-bottom: 20px;
+    transition: background 0.2s;
+}
+
+.back-to-menu:hover {
+    background: #eeeeee;
+}
+
+/* Utilidad para ocultar pantallas */
+.hidden {
+    display: none !important;
+}
+
+/* Correo de la cuenta, discreto bajo el menú */
+.correo-cuenta {
+    margin: 24px 0 0;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #555555;
+    word-break: break-all;
+}
+.correo-cuenta:empty { display: none; }

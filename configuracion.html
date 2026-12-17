@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+    <title>MyJornal — Configuración</title>
+    <link rel="stylesheet" href="./css/main.css" />
+    <link rel="stylesheet" href="./css/guia.css" />
+  </head>
+  <body>
+    <div id="app-container">
+      <!-- Cabecera del submenú: volver al menú principal y título. -->
+      <div class="submenu-cabecera">
+        <button
+          type="button"
+          class="back-to-menu submenu-volver"
+          aria-label="Volver al menú"
+          title="Volver al menú"
+          onclick="window.location.href = 'main.html'">
+          <!-- Doble flecha dibujada aquí, sin depender de assets/. -->
+          <svg class="icono-volver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+        </button>
+        <h1 class="submenu-titulo">CONFIGURACIÓN</h1>
+      </div>
+
+      <!-- Lo que se toca de vez en cuando: variables, conceptos,
+           instrucciones y la guía paso a paso. -->
+      <div class="menu-grid">
+        <button class="nav-btn btn-categorias" onclick="window.location.href='categorias.html'">
+          <img src="assets/icono-categorias.svg" class="nav-icon" alt="" /> CATEGORÍAS
+        </button>
+
+        <button class="nav-btn btn-conceptos" onclick="window.location.href='conceptos.html'">
+          <img src="assets/icono-conceptos.svg" class="nav-icon" alt="" /> CONCEPTOS
+        </button>
+
+        <button class="nav-btn btn-instrucciones" onclick="window.location.href='instrucciones.html'">
+          <img src="assets/icono-instrucciones.svg" class="nav-icon" alt="" /> INSTRUCCIONES
+        </button>
+
+        <button class="nav-btn btn-guia" onclick="window.location.href='guia.html'">
+          <img src="assets/icono-guia.svg" class="nav-icon" alt="" /> GUÍA
+        </button>
+      </div>
+
+      <!-- Correo de la cuenta con la que se ha entrado. -->
+      <p id="correo-cuenta" class="correo-cuenta"></p>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/shared/guiaAsistente.js"></script>
+  </body>
+</html>

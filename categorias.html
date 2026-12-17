@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+    <title>MyJornal — Categorías</title>
+    <link rel="stylesheet" href="./css/categorias.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
+    <link rel="stylesheet" href="./css/modal.css" />
+    <link rel="stylesheet" href="./css/guia.css" />
+  </head>
+  <body>
+
+    <div id="cabecera-pantalla"></div>
+
+        <p id="cargando-categorias" class="aviso-cargando">Cargando…</p>
+
+    <div class="grid-columnas">
+
+      <!-- 1. COMPLEMENTOS DE CONTAR -->
+      <div class="columna-maestra col-rosa">
+        <div>
+          <h3 class="columna-titulo">⏹️ Complementos de Contar</h3>
+          <div id="lista-contar" class="lista-cards-container"></div>
+        </div>
+
+        <div class="cajon-creador-inferior">
+          <label for="new-title-contar">Nueva Categoría de Contar:</label>
+          <input
+            type="text"
+            id="new-title-contar"
+            placeholder="Ej: Pluses, Dietas..."
+          />
+          <button
+            type="button"
+            id="btn-add-categoria-contar"
+            class="btn-add-concept-yellow"
+          >
+            Añadir Categoría ➕
+          </button>
+        </div>
+      </div>
+
+      <!-- Bloque vertical que agrupa Cantidad y Fórmulas -->
+      <div class="bloque-vertical-izquierdo">
+
+        <!-- 2. CANTIDAD DE SUMAR -->
+        <div class="columna-maestra col-azul">
+          <div>
+            <h3 class="columna-titulo">📊 Cantidad de sumar</h3>
+            <div id="lista-cantidad" class="lista-cards-container"></div>
+          </div>
+        </div>
+
+        <!-- 3. FÓRMULAS MATEMÁTICAS -->
+        <div class="columna-maestra col-verde">
+          <div>
+            <h3 class="columna-titulo">🧮 Fórmulas Matemáticas</h3>
+            <div id="lista-formulas" class="lista-cards-container"></div>
+          </div>
+
+          <div class="cajon-creador-inferior">
+            <label for="new-title-formula">Nueva Fórmula:</label>
+            <input
+              type="text"
+              id="new-title-formula"
+              placeholder="Ej: Precio Hora..."
+            />
+            <button
+              type="button"
+              id="btn-add-formula"
+              class="btn-add-concept-yellow"
+            >
+              Añadir Fórmula ➕
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "categorias",
+        columnas: 1,
+        titulo: "CONFIGURACIÓN DE VARIABLES",
+        destinoVolver: "configuracion.html",
+        etiquetaVolver: "Volver a configuración"
+      });
+    </script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/shared/guiaAsistente.js"></script>
+
+  </body>
+</html>

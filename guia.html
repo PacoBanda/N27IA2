@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+    <title>MyJornal — Guía</title>
+    <link rel="stylesheet" href="./css/main.css" />
+    <link rel="stylesheet" href="./css/guia.css" />
+  </head>
+  <body>
+    <div id="app-container">
+      <!-- Cabecera: volver a Configuración y título. -->
+      <div class="submenu-cabecera">
+        <button
+          type="button"
+          class="back-to-menu submenu-volver"
+          aria-label="Volver a configuración"
+          title="Volver a configuración"
+          onclick="window.location.href = 'configuracion.html'">
+          <!-- Doble flecha dibujada aquí, sin depender de assets/. -->
+          <svg class="icono-volver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+        </button>
+        <h1 class="submenu-titulo">GUÍA</h1>
+      </div>
+
+      <!-- Tarjeta verde de la guía: explica qué se va a hacer y
+           el botón la inicia. El asistente (guiaAsistente.js)
+           acompaña después entre pantallas con su bocadillo. -->
+      <div class="guia-proximamente">
+        <img src="assets/icono-guia.svg" class="nav-icon" alt="" />
+        <p>
+          Te guiaré paso a paso para crear una variable y asignarla
+          a un concepto nuevo o existente, sin perderse la primera
+          vez.
+        </p>
+        <button type="button" id="btn-iniciar-guia" class="guia-boton-iniciar">
+          Iniciar guía
+        </button>
+      </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/shared/guiaAsistente.js"></script>
+  </body>
+</html>

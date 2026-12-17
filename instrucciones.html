@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+  <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+  <title>MyJornal — Instrucciones</title>
+  <link rel="stylesheet" href="./css/cabecera.css">
+  <style>
+    :root {
+      --bg-color: #00D8F6;
+      --card-bg: #ffffff;
+      --text-color: #1a1a1a;
+      --border-color: #000000;
+      --accent-yellow: #ffeb3b;
+      --accent-pink: #ffcdd2;
+      --accent-blue: #bbdefb;
+      --accent-green: #c8e6c9;
+      --accent-orange: #ffe0b2;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      border: 3px solid var(--border-color);
+      border-radius: 8px;
+      box-shadow: 4px 4px 0px var(--border-color);
+      padding: 24px;
+    }
+
+    .step-card {
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      margin-bottom: 20px;
+      padding: 16px;
+      box-shadow: 3px 3px 0px var(--border-color);
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .step-number {
+      background: var(--border-color);
+      color: #fff;
+      font-weight: bold;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+
+    .step-title {
+      font-size: 1.2rem;
+      font-weight: bold;
+      margin: 0;
+      text-transform: uppercase;
+    }
+
+    /* Colores por sección */
+    .step-1 { background-color: #fce4ec; }
+    .step-2 { background-color: #fff3e0; }
+    .step-3 { background-color: #e3f2fd; }
+    .step-4 { background-color: #fffde7; }
+    .step-5 { background-color: #e8f5e9; }
+
+    ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      font-weight: bold;
+      font-size: 0.85rem;
+      background: #fff;
+    }
+
+    .alert-box {
+      background-color: var(--accent-yellow);
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      padding: 12px;
+      margin-top: 10px;
+      font-weight: 600;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      box-shadow: 2px 2px 0px var(--border-color);
+    }
+
+    .alert-icon {
+      font-size: 1.2rem;
+    }
+
+    /* Sección del Esquema / Diagrama */
+    .diagram-card {
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      padding: 16px;
+      margin-top: 30px;
+      background-color: #ffffff;
+      box-shadow: 3px 3px 0px var(--border-color);
+      text-align: center;
+    }
+
+    .diagram-title {
+      font-size: 1.1rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 0 0 15px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .diagram-img {
+      max-width: 100%;
+      height: auto;
+      border: 2px solid var(--border-color);
+      border-radius: 4px;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Cabecera común: la flecha de volver va en su columna fija
+         de la izquierda y el título en la suya, sin mezclarse. -->
+    <div id="cabecera-pantalla"></div>
+
+    <!-- PASO 1 -->
+    <div class="step-card step-1">
+      <div class="step-header">
+        <span class="step-number">1</span>
+        <h2 class="step-title">Categorías (Variables)</h2>
+      </div>
+      <ul>
+        <li><b>Complementos de Contar:</b> Crea listas para eventos cuantitativos/cualitativos (<i>Turnos, Tipo Día, Pluses, Puesto</i>). Activa <b>Múltiple</b> si coinciden varios en un mismo día.</li>
+        <li><b>Cantidad de Sumar:</b> Crea variables para sumar valores numéricos (<i>Horas Extras, Primas, Kilómetros</i>).</li>
+        <li><b>Fórmulas Matemáticas:</b> Combina variables creadas para generar reglas personalizadas.</li>
+      </ul>
+    </div>
+
+    <!-- PASO 2 -->
+    <div class="step-card step-2">
+      <div class="step-header">
+        <span class="step-number">2</span>
+        <h2 class="step-title">Conceptos Nómina</h2>
+      </div>
+      <ul>
+        <li>Vincula cada concepto salarial a una variable creada en <b>Categorías</b>.</li>
+        <li><b>Clase:</b> Clasifica el concepto en <span class="badge">D</span> Devengo, <span class="badge">R</span> Retención o <span class="badge">B</span> Base.</li>
+        <li><b>Precio:</b> Define si el valor es <span class="badge">F</span> Fijo o <span class="badge">V</span> Variable.</li>
+      </ul>
+    </div>
+
+    <!-- PASO 3 -->
+    <div class="step-card step-3">
+      <div class="step-header">
+        <span class="step-number">3</span>
+        <h2 class="step-title">Precios</h2>
+      </div>
+      <ul>
+        <li><b>Precios Fijos (Convenio):</b> Establece el precio unitario y añade fechas para indicar el inicio de su vigencia.</li>
+        <li><b>Precios Variables (Convenio):</b> Rellena manualmente los valores mes a mes (Ene - Dic) para las variables cambiantes.</li>
+      </ul>
+    </div>
+
+    <!-- PASO 4 -->
+    <div class="step-card step-4">
+      <div class="step-header">
+        <span class="step-number">4</span>
+        <h2 class="step-title">Calendario</h2>
+      </div>
+      <ul>
+        <li>Selecciona el día e introduce diariamente la información del turno, tipo de día, pluses y cantidades a sumar.</li>
+      </ul>
+    </div>
+
+    <!-- PASO 5 -->
+    <div class="step-card step-5">
+      <div class="step-header">
+        <span class="step-number">5</span>
+        <h2 class="step-title">Nómina</h2>
+      </div>
+      <ul>
+        <li>Consulta la liquidación del mes con el resumen de Devengos, Deducciones, Bases y el líquido <b>Neto</b>.</li>
+      </ul>
+      <div class="alert-box">
+        <span class="alert-icon">⚠️</span>
+        <div>
+          <b>Importante:</b> Al pulsar <b>🔒 CERRAR NÓMINA</b>, el periodo queda bloqueado. Aunque posteriormente hagas cambios en el Calendario, los datos de ese mes <u>no se recalcularán</u>.
+        </div>
+      </div>
+    </div>
+
+    <!-- ESQUEMA CONCEPTUAL -->
+    <div class="diagram-card">
+      <h3 class="diagram-title">📊 Esquema de Flujo</h3>
+      <img src="./assets/esquema.png" alt="Esquema conceptual del flujo de trabajo" class="diagram-img">
+    </div>
+
+  </div>
+
+  <script type="module">
+    import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+    montarCabeceraPantalla({
+      pantalla: "instrucciones",
+      columnas: 1,
+      titulo: "📖 GUÍA DE USO DE MYJORNAL",
+      destinoVolver: "configuracion.html",
+      etiquetaVolver: "Volver a configuración"
+    });
+  </script>
+</body>
+</html>

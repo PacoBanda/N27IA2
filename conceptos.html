@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: el monograma MJ de MyJornal. -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-myjornal.svg" />
+    <title>MyJornal — Conceptos</title>
+    <link rel="stylesheet" href="./css/conceptos.css" />
+    <link rel="stylesheet" href="./css/cabecera.css" />
+    <link rel="stylesheet" href="./css/modal.css" />
+    <link rel="stylesheet" href="./css/guia.css" />
+  </head>
+  <body>
+
+    <div id="cabecera-pantalla"></div>
+
+        <p id="cargando-conceptos" class="aviso-cargando">Cargando…</p>
+
+    <div class="table-responsive">
+      <table id="tabla-conceptos">
+        <thead>
+          <tr>
+            <th>Cód.</th>
+            <th>Concepto</th>
+            <th>Clase</th>
+            <th>Cant.</th>
+            <th>Precio</th>
+            <th>Pago</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-conceptos"></tbody>
+      </table>
+    </div>
+
+    <!-- Botones de Guardar, Salir y Eliminar al crear o modificar:
+         van debajo de la tabla, a todo el ancho, para no robar
+         una columna lateral en el móvil. Los pinta conceptosTabla.js
+         y en la lista este hueco queda vacío. -->
+    <div id="acciones-edicion-concepto" class="acciones-edicion-concepto"></div>
+
+    <button type="button" id="btn-nuevo-concepto" class="btn-add-concept-yellow">
+      ➕ Añadir Concepto
+    </button>
+
+    <script type="module">
+      import { montarCabeceraPantalla } from "./js/shared/cabeceraPantalla.js";
+      montarCabeceraPantalla({
+        pantalla: "conceptos",
+        columnas: 1,
+        titulo: "Conceptos Nómina",
+        tituloId: "titulo-modulo",
+        destinoVolver: "configuracion.html",
+        etiquetaVolver: "Volver a configuración"
+      });
+    </script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/shared/guiaAsistente.js"></script>
+    
+  </body>
+</html>
