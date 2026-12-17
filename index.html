@@ -3,11 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Icono de la pestaña: la brújula de la Guía. -->
-    <link rel="icon" type="image/svg+xml" href="assets/icono-guia.svg" />
+    <!-- Icono de la pestaña: la tarjeta amarilla MJ va dibujada
+         en el propio enlace, sin depender de un archivo. -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23ffd21f' stroke='%23111111' stroke-width='4'/><path d='M16 48V16l13 16L42 16v24c0 7-4.5 10.5-11 9.5' fill='none' stroke='%23111111' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
     <title>MyJornal — Acceso</title>
     <link rel="stylesheet" href="./css/base.css" />
-    <link rel="stylesheet" href="./css/features/login.css" />
+    <link rel="stylesheet" href="./css/login.css" />
     <link rel="stylesheet" href="./css/modal.css" />
   </head>
   <body>
@@ -16,11 +17,21 @@
         <!-- Identidad de la app: primero el diario y, solo si se
              quiere, después la nómina calculada. -->
         <div class="marca-app">
-          <img
-            src="assets/icono-guia.svg"
+          <!-- El monograma MJ de Paco va dibujado aquí mismo,
+               en un solo trazo, sin cargar ningún archivo:
+               la M manda y su pata derecha se curva como la J. -->
+          <svg
             class="marca-app-icono"
-            alt=""
-          />
+            viewBox="0 0 64 64"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="5.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M13 51V13l15 19L43 13v27c0 8-5.5 12-13 11" />
+          </svg>
           <h1 class="marca-app-nombre">MyJornal</h1>
           <p class="marca-app-frase">
             Tu diario de turnos. Y si quieres, tu nómina calculada.
