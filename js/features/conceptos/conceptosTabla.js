@@ -12,6 +12,7 @@ import {
   PRICE_TYPE_OPTIONS,
   PAYMENT_PERIOD_OPTIONS
 } from "./conceptsService.js";
+import { nombreVisible } from "../../shared/nombresVisibles.js";
 
 /**
  * Qué hace: escapa un texto para meterlo en HTML sin que rompa la
@@ -228,7 +229,7 @@ export function pintarListaConceptos(conceptos, variables, contexto) {
     if (c.variable_cantidad) {
       const pill = document.createElement("span");
       pill.className = `pill-variable ${v?.categoria || ""}`;
-      pill.textContent = v ? v.nombre : `(${c.variable_cantidad})`;
+      pill.textContent = v ? v.nombre : nombreVisible(c.variable_cantidad);
       tdCant.appendChild(pill);
     } else {
       tdCant.textContent = "—";

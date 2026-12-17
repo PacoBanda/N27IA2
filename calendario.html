@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: la brújula de la Guía. -->
+    <link rel="icon" type="image/svg+xml" href="assets/icono-guia.svg" />
     <title>Calendario - Diario de Nómina</title>
     <link rel="stylesheet" href="./css/calendario.css" />
     <link rel="stylesheet" href="./css/editor-dia.css" />
@@ -16,7 +18,8 @@
          totales y no se suelte al terminar la lista. -->
     <div id="cabecera-pantalla"></div>
 
-    <div class="calendar-container">
+        <div class="calendar-container">
+      <p id="cargando-calendario" class="aviso-cargando">Cargando…</p>
       <div id="calendar-grid" class="calendar-grid"></div>
     </div>
 
@@ -67,7 +70,11 @@
       montarCabeceraPantalla({
         pantalla: "calendario",
         columnas: [1, 1.8, 0.6, 1],
-        titulo: "2026 JUNIO",
+        // Título inicial: el mes actual, para no enseñar otro
+        // mes mientras llegan los datos.
+        titulo: `${new Date().getFullYear()} ${new Date()
+          .toLocaleString("es-ES", { month: "long" })
+          .toUpperCase()}`,
         tituloId: "month-year-title",
         tituloClase: "",
         botonesAntes: [{ id: "btn-prev", texto: "ANTERIOR" }],

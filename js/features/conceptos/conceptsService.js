@@ -4,6 +4,8 @@
 // salen de las categorías, el orden de la lista y cómo se prepara un
 // concepto para guardarlo. No toca pantalla ni Firestore.
 
+import { nombreVisible } from "../../shared/nombresVisibles.js";
+
 export const CLASS_OPTIONS = [
   { id: "Devengo", nombre: "Devengo" },
   { id: "Retencion", nombre: "Retención" },
@@ -38,14 +40,17 @@ export function buildVariablesFromCategoryDocs(categoryDocs = []) {
       catData.opciones.forEach((opc) => {
         variables.push({
           id: opc.id,
-          nombre: opc.valor || opc.id,
+          nombre: nombreVisible(opc.valor) || nombreVisible(opc.id),
           categoria: cssClass
         });
       });
     } else {
       variables.push({
         id: catId,
-        nombre: catData.nombre || catData.valor || catId,
+        nombre:
+          nombreVisible(catData.nombre) ||
+          nombreVisible(catData.valor) ||
+          nombreVisible(catId),
         categoria: cssClass
       });
     }

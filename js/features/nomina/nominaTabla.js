@@ -8,10 +8,28 @@
  * Qué hace: escribe un importe como se lee en España, con dos
  *           decimales y el símbolo del euro.
  * Recibe: el importe.
- * Devuelve: el texto listo para pintar, por ejemplo «930.00 €».
+ * Devuelve: el texto listo para pintar, por ejemplo «1.000,00 €».
+ *           Solo es presentación: el cálculo no cambia.
  */
 function textoImporte(importe) {
-  return `${Number(importe || 0).toFixed(2)} €`;
+  return Number(importe || 0).toLocaleString("es-ES", {
+    style: "currency",
+    currency: "EUR",
+    useGrouping: "always"
+  });
+}
+
+/**
+ * Qué hace: escribe una cantidad con coma decimal, como se lee
+ *           en España, sin ceros de relleno innecesarios.
+ * Recibe: la cantidad.
+ * Devuelve: el texto listo para pintar, por ejemplo «1,5».
+ */
+function textoCantidad(cantidad) {
+  return Number(cantidad || 0).toLocaleString("es-ES", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+  });
 }
 
 /**
@@ -42,7 +60,7 @@ function crearFilaConcepto(linea) {
   fila.append(
     crearCelda(linea.codigo || "--"),
     crearCelda(linea.nombre || ""),
-    crearCelda(Number(linea.cantidad || 0).toFixed(1)),
+    crearCelda(textoCantidad(linea.cantidad)),
     crearCelda(textoImporte(linea.precio)),
     crearCelda(textoImporte(linea.subtotal), true)
   );

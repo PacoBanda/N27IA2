@@ -236,3 +236,12 @@
         font-size: 1.1rem;
     }
 }
+
+/* Aviso mientras llegan los datos de una pantalla */
+.aviso-cargando {
+    margin: 24px auto;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 800;
+    color: #555555;
+}

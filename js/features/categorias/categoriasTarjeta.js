@@ -6,6 +6,7 @@
 // acciones de guardar van al servicio de categorías.
 
 import { showAlert, showConfirm } from "../../shared/modalDialog.js";
+import { nombreVisible } from "../../shared/nombresVisibles.js";
 import {
   CATEGORY_IDS,
   getOptionTextColor,
@@ -115,7 +116,7 @@ export function crearTarjetaCategoria(id, categoria, contexto) {
   `;
 
   card.querySelector(".category-title").textContent =
-    categoria.nombre || "Sin Nombre";
+    nombreVisible(categoria.nombre) || "Sin Nombre";
 
   card.querySelectorAll(".inline-form-add .color-box-preset").forEach((box) => {
     box.onclick = () => {
@@ -272,7 +273,8 @@ export function crearTarjetaCategoria(id, categoria, contexto) {
           </div>
         </div>
       `;
-      item.querySelector(".element-text-content").textContent = opc.valor;
+      item.querySelector(".element-text-content").textContent =
+        nombreVisible(opc.valor);
       item.querySelector(".clickable-content").onclick = () => {
         contexto.setIdElementoEnEdicion(claveEdicionUnica);
         contexto.repintar();

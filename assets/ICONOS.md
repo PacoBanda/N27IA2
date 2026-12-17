@@ -7,7 +7,7 @@ oficial:
 - Repositorio: https://github.com/lucide-icons/lucide
 - Archivos originales en `icons/` de ese repositorio.
 
-| Archivo en nominaweb | Icono Lucide | Botón |
+| Archivo en MyJornal | Icono Lucide | Botón |
 | --- | --- | --- |
 | `icono-calendario.svg` | `calendar-days` | Calendario |
 | `icono-precios.svg` | `tag` | Precios |

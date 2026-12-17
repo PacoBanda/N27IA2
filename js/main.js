@@ -104,6 +104,19 @@ function datosDelUsuario(user, verificado) {
 }
 
 /**
+ * Qué hace: enseña el correo de la cuenta en el menú y en
+ *           Configuración, para saber con qué cuenta se entró.
+ * Recibe: el correo, o nada para limpiarlo al salir.
+ * Devuelve: nada. En pantallas sin ese hueco no hace nada.
+ */
+function pintarCorreoCuenta(correo) {
+  const hueco = document.getElementById("correo-cuenta");
+  if (hueco) {
+    hueco.textContent = correo ? `Cuenta: ${correo}` : "";
+  }
+}
+
+/**
  * Qué hace: atiende el caso de no haber sesión: apaga pantallas,
  *           limpia el estado, pone la configuración visual de por
  *           defecto y lleva a la pantalla de acceso si no estamos.
@@ -112,6 +125,7 @@ function datosDelUsuario(user, verificado) {
  */
 async function atenderSinSesion() {
   apagarTodasLasPantallas();
+  pintarCorreoCuenta(null);
   setState({ usuarioActual: null, categoriesConfig: null });
   await syncVisualConfigForUser(null);
   if (!esPaginaDeAcceso()) {
@@ -149,6 +163,7 @@ function atenderSinVerificar() {
  */
 async function atenderSesionValida(user) {
   setState({ usuarioActual: datosDelUsuario(user, true) });
+  pintarCorreoCuenta(user.email);
   await syncVisualConfigForUser(user.uid);
 
   if (esPaginaDeAcceso()) {

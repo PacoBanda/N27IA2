@@ -6,6 +6,7 @@
 // en pricesRepository.js.
 
 import { showConfirm, showAlert } from "../../shared/modalDialog.js";
+import { quitarAvisoCargando } from "../../shared/cargando.js";
 import {
   parseNumericPrice,
   normalizarMesVigencia,
@@ -70,6 +71,7 @@ function cancelarEscuchas() {
  * Devuelve: nada.
  */
 export function renderPreciosFijos() {
+  quitarAvisoCargando("cargando-precios");
   pintarPreciosFijos(listaConceptos, columnasFijas, columnasEnOperacion);
 }
 

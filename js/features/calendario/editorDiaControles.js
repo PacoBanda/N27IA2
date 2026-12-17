@@ -5,6 +5,7 @@
 // un control actualiza los datos en edición y repinta la pastilla.
 
 import { getChipTextColor } from "./totalsUI.js";
+import { nombreVisible } from "../../shared/nombresVisibles.js";
 import {
   esSeleccionMultiple,
   sinSeleccion,
@@ -97,7 +98,7 @@ function crearPastillaOpcion(
   const pastilla = document.createElement("button");
   pastilla.type = "button";
   pastilla.className = "chip-selection-btn";
-  pastilla.textContent = opcion.valor;
+  pastilla.textContent = nombreVisible(opcion.valor);
 
   if (opcionElegida(datosDia, categoria, categoriaId, opcion.id)) {
     marcarPastilla(pastilla, opcion);
@@ -171,7 +172,7 @@ function crearCasillaComplemento(datosDia, complemento) {
   bloque.className = "cantidad-input-item";
 
   const nombre = document.createElement("span");
-  nombre.textContent = `${complemento.valor}:`;
+  nombre.textContent = `${nombreVisible(complemento.valor)}:`;
 
   const casilla = document.createElement("input");
   casilla.type = "number";
@@ -216,7 +217,9 @@ export function crearBloqueCategoria(datosDia, categoria, categoriaId) {
 
   const titulo = document.createElement("div");
   titulo.className = "editor-category-title";
-  titulo.textContent = `${categoria.nombre || categoriaId}:`;
+  titulo.textContent = `${
+    nombreVisible(categoria.nombre) || nombreVisible(categoriaId)
+  }:`;
   bloque.appendChild(titulo);
 
   if (categoriaId === "S_complementos") {

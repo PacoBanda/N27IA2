@@ -102,7 +102,7 @@ body {
     padding: 12px;
 }
 
-.submenu-volver img {
+.submenu-volver .icono-volver {
     width: 20px;
     height: 20px;
     display: block;
@@ -186,3 +186,14 @@ body {
 .hidden {
     display: none !important;
 }
+
+/* Correo de la cuenta, discreto bajo el menú */
+.correo-cuenta {
+    margin: 24px 0 0;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #555555;
+    word-break: break-all;
+}
+.correo-cuenta:empty { display: none; }

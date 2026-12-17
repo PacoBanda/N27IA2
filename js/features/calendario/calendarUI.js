@@ -6,6 +6,7 @@
 // los datos, en calendarRepository.js. Aquí solo se coordina.
 
 import { showAlert } from "../../shared/modalDialog.js";
+import { quitarAvisoCargando } from "../../shared/cargando.js";
 import { abrirEditorDia } from "./dayEditorUI.js";
 import { renderizarTotales } from "./totalsUI.js";
 import { pintarListaDiario } from "./diarioLista.js";
@@ -151,6 +152,7 @@ function alTocarDia(numeroDia) {
  * Devuelve: nada.
  */
 export function renderizarCalendarioCompleto() {
+  quitarAvisoCargando("cargando-calendario");
   pintarListaDiario(
     fechaActual,
     datosMesActual,

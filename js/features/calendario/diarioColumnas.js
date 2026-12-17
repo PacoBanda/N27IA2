@@ -4,6 +4,8 @@
 // la nota). No carga datos ni pinta la lista completa: solo construye
 // celdas y maneja la ventana de configurar columnas.
 
+import { nombreVisible } from "../../shared/nombresVisibles.js";
+
 // Orden fijo de las tres columnas configurables del diario.
 // En Firestore se guardan como slot_1, slot_2 y slot_3; ese nombre
 // interno nunca se enseña al usuario, que ve «Columna 1, 2 y 3».
@@ -66,7 +68,9 @@ function crearDesplegableColumna(claveColumna, categorias, configColumnas) {
 
     const opcion = document.createElement("option");
     opcion.value = categoriaId;
-    opcion.textContent = categorias[categoriaId]?.nombre || categoriaId;
+    opcion.textContent =
+      nombreVisible(categorias[categoriaId]?.nombre) ||
+      nombreVisible(categoriaId);
     if (configColumnas[claveColumna] === categoriaId) {
       opcion.selected = true;
     }
@@ -163,10 +167,10 @@ export function cerrarConfiguracionColumnas() {
  * Devuelve: el nombre de la opción, o el identificador si no se encuentra.
  */
 function nombreDeOpcion(categoria, opcionId) {
-  return (
-    (categoria.opciones || []).find((opcion) => opcion.id === opcionId)
-      ?.valor ?? opcionId
-  );
+  const valor = (categoria.opciones || []).find(
+    (opcion) => opcion.id === opcionId
+  )?.valor;
+  return valor !== undefined ? nombreVisible(valor) : nombreVisible(opcionId);
 }
 
 /**
@@ -193,7 +197,7 @@ function rellenarCeldaComplementos(celda, categoria, valoresDia) {
         (o) => o.id === opcionId
       );
       if (!opcion) return;
-      const nombre = opcion.valor || "";
+      const nombre = nombreVisible(opcion.valor) || "";
       const nombreCorto = nombre.length > 9 ? nombre.slice(0, 9) : nombre;
       celda.appendChild(crearLineaCelda(`${nombreCorto} ${cantidad}`));
     });

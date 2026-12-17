@@ -5,6 +5,7 @@
 // de datos: recibe datos y devuelve datos, así se puede probar solo.
 
 import { normalizeHex, getContrastingTextColor } from "../../shared/color.js";
+import { nombreVisible } from "../../shared/nombresVisibles.js";
 
 // Identificadores fijos de las categorías del sistema. Son nombres
 // internos de la base de datos: no deben cambiar, porque los datos
@@ -34,15 +35,31 @@ export const DEFAULT_SYSTEM_DOCS = {
       { id: "C_S_cantidad_1", valor: "Cantidad 1", color: "#cc0000" }
     ]
   },
+  // Turnos y tipo de día nacen con una opción cada uno (Mañana y
+  // Laborable) para que una cuenta nueva pueda apuntar un día sin
+  // configurar nada antes. Solo se crean con el documento: si la
+  // cuenta ya tenía la lista, aunque la dejara vacía a propósito,
+  // no se le añade nada ni se le duplica.
   [CATEGORY_IDS.CONTAR_TURNOS]: {
     nombre: "Lista_Turnos",
     seleccionMultiple: false,
-    opciones: []
+    opciones: [
+      {
+        id: "C_turnos_E_manana",
+        valor: "Mañana",
+        color: "#fde68a",
+        horaInicio: "00:00",
+        horaFin: "00:00",
+        totalHoras: 0
+      }
+    ]
   },
   [CATEGORY_IDS.CONTAR_TIPODIA]: {
     nombre: "Lista_TipoDia",
     seleccionMultiple: false,
-    opciones: []
+    opciones: [
+      { id: "C_tipodia_E_laborable", valor: "Laborable", color: "#bfdbfe" }
+    ]
   }
 };
 
@@ -338,7 +355,10 @@ function esTarjetaSistemaGenerica(idLower) {
  */
 function anotarOpcionesParaFormulas(lista, prefijo, data) {
   (data.opciones || []).forEach((o) => {
-    lista.push({ id: o.id, nombre: `${prefijo} → ${o.valor}` });
+    lista.push({
+      id: o.id,
+      nombre: `${nombreVisible(prefijo)} → ${nombreVisible(o.valor)}`
+    });
   });
 }
 

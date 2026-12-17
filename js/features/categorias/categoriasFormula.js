@@ -5,6 +5,7 @@
 // acciones de guardar van al servicio de categorías.
 
 import { showAlert, showConfirm } from "../../shared/modalDialog.js";
+import { nombreVisible } from "../../shared/nombresVisibles.js";
 import {
   deleteCategoryById,
   addFormulaPiece,
@@ -95,7 +96,9 @@ export function crearTarjetaFormula(id, dataFormula, opcionesDisponibles, contex
       pieceContainer.textContent = `Fijo: ${itemPieza.valorFijo}`;
     } else {
       const metaInfo = opcionesDisponibles.find((o) => o.id === itemPieza.variableId);
-      pieceContainer.textContent = metaInfo ? metaInfo.nombre : itemPieza.variableId;
+      pieceContainer.textContent = metaInfo
+        ? nombreVisible(metaInfo.nombre)
+        : nombreVisible(itemPieza.variableId);
     }
 
     const btnQuitar = itemRow.querySelector(".btn-quitar-pieza");

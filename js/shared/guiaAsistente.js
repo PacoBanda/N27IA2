@@ -94,7 +94,7 @@ export const PASOS_GUIA = {
       "Selecciona la categoría a la que pertenecerá la " +
         "variable. Por ejemplo, selecciona ",
       { boton: "anadir-elemento" },
-      " en Lista_TipoDia y añade, por ejemplo, Laborable o " +
+      " en Tipo de día y añade, por ejemplo, Laborable o " +
         "Vacaciones. Selecciona el color deseado y pulsa el " +
         "botón ",
       { boton: "ok" },

@@ -4,6 +4,7 @@
 // totalsService.js; aquí solo se pinta lo ya calculado.
 
 import { normalizeHex, getContrastingTextColor } from "../../shared/color.js";
+import { nombreVisible } from "../../shared/nombresVisibles.js";
 import { calcularTotales } from "./totalsService.js";
 
 /**
@@ -78,7 +79,9 @@ function filasDeCategoria(categoria, totales) {
     const cantidad = totales[opcion.id] || 0;
     if (cantidad > 0) {
       const colorPunto = normalizeHex(opcion.color) || "#a3e635";
-      filas.push(crearFilaTotal(opcion.valor, cantidad, colorPunto));
+      filas.push(
+        crearFilaTotal(nombreVisible(opcion.valor), cantidad, colorPunto)
+      );
     }
   });
   return filas;
@@ -94,7 +97,7 @@ function filasDeComplementos(categoria, totales) {
   (categoria.opciones || []).forEach((opcion) => {
     const cantidad = totales[opcion.id] || 0;
     if (cantidad > 0) {
-      filas.push(crearFilaTotal(opcion.valor, cantidad));
+      filas.push(crearFilaTotal(nombreVisible(opcion.valor), cantidad));
     }
   });
   return filas;
@@ -109,7 +112,9 @@ function filasDeFormulas(categorias, totales) {
   const filas = [];
   Object.keys(categorias).forEach((categoriaId) => {
     if (categoriaId.startsWith("F_E_") && totales[categoriaId] !== undefined) {
-      const nombre = categorias[categoriaId]?.nombre || categoriaId;
+      const nombre =
+        nombreVisible(categorias[categoriaId]?.nombre) ||
+        nombreVisible(categoriaId);
       filas.push(crearFilaTotal(`⚡ ${nombre}`, totales[categoriaId]));
     }
   });
@@ -145,7 +150,7 @@ function construirTarjetas(categorias, totales) {
     if (!categoria) return;
 
     const tarjeta = crearTarjetaTotales(
-      categoria.nombre || categoriaId,
+      nombreVisible(categoria.nombre) || nombreVisible(categoriaId),
       filasDeCategoria(categoria, totales)
     );
     if (tarjeta) tarjetas.push(tarjeta);

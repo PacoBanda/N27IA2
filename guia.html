@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Icono de la pestaña: la brújula de la Guía. -->
+    <link rel="icon" type="image/svg+xml" href="assets/icono-guia.svg" />
     <title>nominaweb — Guía</title>
     <link rel="stylesheet" href="./css/main.css" />
     <link rel="stylesheet" href="./css/guia.css" />
@@ -17,7 +19,8 @@
           aria-label="Volver a configuración"
           title="Volver a configuración"
           onclick="window.location.href = 'configuracion.html'">
-          <img src="./assets/icono-volver.svg" alt="Volver a configuración" />
+          <!-- Doble flecha dibujada aquí, sin depender de assets/. -->
+          <svg class="icono-volver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
         </button>
         <h1 class="submenu-titulo">GUÍA</h1>
       </div>

@@ -7,6 +7,7 @@
 
 import { showConfirm, showAlert } from "../../shared/modalDialog.js";
 import { configurarBotonVolver } from "../../shared/cabeceraPantalla.js";
+import { quitarAvisoCargando } from "../../shared/cargando.js";
 import {
   buildVariablesFromCategoryDocs,
   sortConcepts,
@@ -266,6 +267,7 @@ export function renderConceptsUI() {
   actualizarControlesSegunEdicion();
   if (estadoVista.modoEdicion) return;
 
+  quitarAvisoCargando("cargando-conceptos");
   tituloModulo.textContent = "Conceptos Nómina";
   pintarListaConceptos(estadoVista.conceptos, estadoVista.variables, {
     alEditar: empezarEdicion
